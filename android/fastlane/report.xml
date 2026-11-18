@@ -5,17 +5,22 @@
     
     
       
-      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.000164">
+      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.000145">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="1: upload_to_play_store" time="60.157678">
+      <testcase classname="fastlane.lanes" name="1: google_play_track_version_codes" time="4.545652">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="2: slack" time="0.433971">
+      <testcase classname="fastlane.lanes" name="2: ../../scripts/build_bundle.sh 48" time="7.408734">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="3: slack" time="0.555741">
         
       </testcase>
     

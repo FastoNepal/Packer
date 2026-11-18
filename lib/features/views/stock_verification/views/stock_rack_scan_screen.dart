@@ -2,7 +2,8 @@ import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/src/mobile_scanner_controller.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/scanner/provider/scan_message_provider.dart';
 import 'package:packer/features/views/scanner/views/base_scan_screen.dart';
@@ -31,7 +32,7 @@ class StockRackScanScreen extends BaseScanScreen {
     hasScanned = true;
 
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       if (!code.toLowerCase().contains("rack")) {
@@ -69,7 +70,7 @@ class StockRackScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         navigatePop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -77,8 +78,8 @@ class StockRackScanScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

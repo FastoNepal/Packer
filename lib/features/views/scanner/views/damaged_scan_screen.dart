@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -99,7 +100,7 @@ class DamagedScanScreen extends BaseScanScreen {
     final provider =
         Provider.of<DamageProductController>(context, listen: false);
     try {
-      controller.stop();
+      controller.safeStop();
 
       HapticFeedback.heavyImpact();
 
@@ -135,13 +136,13 @@ class DamagedScanScreen extends BaseScanScreen {
       }
       if (context.mounted) {
       } else {
-        controller.start();
+        controller.safeStart();
       }
     } catch (e) {
       handleInvalidCode(context, controller, code);
     } finally {
       hasScanned = false;
-      controller.start();
+      controller.safeStart();
     }
   }
 
@@ -153,7 +154,7 @@ class DamagedScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -161,8 +162,8 @@ class DamagedScanScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

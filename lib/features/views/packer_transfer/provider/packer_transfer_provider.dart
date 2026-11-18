@@ -5,6 +5,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_urls.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/api/dio_client.dart';
@@ -494,7 +495,7 @@ class PackerTransferProvider extends ChangeNotifier {
 
     if (isScanned) {
       if (role == "main") {
-        await controller.stop();
+        await controller.safeStop();
         final result = await navigateReplacement(
           context,
           route: NavigationConstants.scanRackRoute,
@@ -505,7 +506,7 @@ class PackerTransferProvider extends ChangeNotifier {
         );
 
         if (result != true) {
-          await controller.start();
+          await controller.safeStart();
         }
 
         return ScanResult(success: true, message: "Scanned Successfully");

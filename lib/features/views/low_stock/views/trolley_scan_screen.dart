@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/src/mobile_scanner_controller.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
@@ -39,7 +40,7 @@ class TrolleyScanScreen extends BaseScanScreen {
       MobileScannerController controller) async {
     if (hasScanned) return;
     hasScanned = true;
-    controller.stop();
+    controller.safeStop();
 
     try {
       HapticFeedback.heavyImpact();
@@ -53,7 +54,7 @@ class TrolleyScanScreen extends BaseScanScreen {
       } else if (context.mounted) {
         await Future.delayed(const Duration(seconds: 1));
         if (value.message == null) {
-          controller.start();
+          controller.safeStart();
         } else {
           handleInvalidCode(context, controller, code, value.message);
         }
@@ -74,15 +75,15 @@ class TrolleyScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () async {
         navigatePop(context);
-        await controller.start();
+        await controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

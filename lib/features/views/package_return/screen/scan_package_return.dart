@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
 import 'package:packer/features/views/package_return/provider/package_return_provider.dart';
@@ -41,7 +42,7 @@ class ScanPackageReturn extends BaseScanScreen {
   Future<void> onCodeDetected(BuildContext context, String code,
       MobileScannerController controller) async {
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       if (code != packageId) {
@@ -68,14 +69,14 @@ class ScanPackageReturn extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

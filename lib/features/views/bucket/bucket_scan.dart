@@ -1,11 +1,12 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:developer';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart' hide BarcodeOverlay;
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
+import 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -33,17 +34,18 @@ class BucketScanScreen extends StatefulWidget {
   State<BucketScanScreen> createState() => _BucketScanScreenState();
 }
 
-class _BucketScanScreenState extends State<BucketScanScreen> {
+class _BucketScanScreenState extends State<BucketScanScreen>
+    with ScannerRecoveryMixin<BucketScanScreen> {
+  @override
+  MobileScannerController get scannerController => controller!;
+
   String data = "";
   bool hasScanned = false;
   @override
   void reassemble() {
     super.reassemble();
-    if (Platform.isAndroid) {
-      controller?.stop();
-    } else if (Platform.isIOS) {
-      controller?.start();
-    }
+    // A hot reload leaves the native camera session bound to the old state.
+    controller?.safeRestart();
   }
 
   final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
@@ -53,8 +55,8 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
   @override
   void initState() {
     super.initState();
-    controller = MobileScannerController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {});
+    controller = MobileScannerController(autoStart: false);
+    initScanner();
   }
 
   var _flash = false;
@@ -64,7 +66,7 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
     hasScanned = true;
     log(orderId, name: "order id:");
 
-    controller?.stop();
+    controller?.safeStop();
 
     log(code, name: "bucket qr code data");
 
@@ -81,7 +83,7 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
             handleInvalidQr(context, code, result.message!);
           } else {
             removeLoading(context);
-            controller?.start();
+            controller?.safeStart();
             hasScanned = false;
           }
         } else {
@@ -106,10 +108,10 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
         body: const Text("Invalid QR"),
         okFunc: () {
           Navigator.pop(context);
-          controller?.start();
+          controller?.safeStart();
         },
       ).showAlertDialog(context);
-      controller?.start();
+      controller?.safeStart();
       hasScanned = false;
     }
   }
@@ -121,7 +123,7 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
       body: Text("Invalid QR ${message ?? detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller?.start();
+        controller?.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -129,7 +131,8 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
 
   @override
   void dispose() {
-    controller?.dispose();
+    disposeScanner();
+    controller?.safeDispose();
     super.dispose();
   }
 
@@ -234,9 +237,7 @@ class _BucketScanScreenState extends State<BucketScanScreen> {
             fit: BoxFit.cover,
             scanWindow: scanWindow,
             controller: controller,
-            errorBuilder: (context, error) {
-              return ScannerErrorWidget(error: error);
-            },
+            errorBuilder: (context, error) => buildScannerError(error),
             onDetect: (barcodes) {
               // if (widget.isfromCartItem) {
               //   Provider.of<OrderProvider>(context, listen: false).checkItemQr(

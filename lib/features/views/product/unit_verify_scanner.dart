@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/product/provider/product_provider.dart';
 import 'package:packer/features/views/scanner/provider/scan_message_provider.dart';
@@ -44,7 +45,7 @@ class UnitVerifyScanner extends BaseScanScreen {
     hasScanned = true;
 
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       log("code for unit verify: $code");
@@ -62,7 +63,7 @@ class UnitVerifyScanner extends BaseScanScreen {
           final success = Provider.of<ProductProvider>(context, listen: false)
               .handleRackScan(context, code, reScan);
           if (!success && context.mounted) {
-            controller.start();
+            controller.safeStart();
           }
         },
       );
@@ -73,7 +74,7 @@ class UnitVerifyScanner extends BaseScanScreen {
       //   if (success && context.mounted) {
       //     Navigator.pop(context);
       //   } else {
-      //     controller.start();
+      //     controller.safeStart();
       //   }
       // }
     } catch (e) {
@@ -92,7 +93,7 @@ class UnitVerifyScanner extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         navigatePop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -100,8 +101,8 @@ class UnitVerifyScanner extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

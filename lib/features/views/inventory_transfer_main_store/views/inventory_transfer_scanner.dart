@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -53,7 +54,7 @@ class InventoryTransferScanner extends BaseScanScreen {
       if (hasScanned) return;
       hasScanned = true;
 
-      controller.stop();
+      controller.safeStop();
 
       HapticFeedback.heavyImpact();
 
@@ -71,7 +72,7 @@ class InventoryTransferScanner extends BaseScanScreen {
               route: NavigationConstants.inventoryTransferItemsRoute);
         } else if (context.mounted) {
           if (scanResult.message == null) {
-            controller.start();
+            controller.safeStart();
             hasScanned = false;
           } else {
             handleInvalidCode(context, controller, code, scanResult.message);
@@ -87,12 +88,12 @@ class InventoryTransferScanner extends BaseScanScreen {
           if (scanResult.message != null) {
             showToast(scanResult.message!);
           }
-          controller.start();
+          controller.safeStart();
           navigateReplacement(context,
               route: NavigationConstants.inventoryTransferScannerRoute);
         } else if (context.mounted) {
           if (scanResult.message == null) {
-            controller.start();
+            controller.safeStart();
             hasScanned = false;
           } else {
             handleInvalidCode(context, controller, code, scanResult.message);
@@ -111,7 +112,7 @@ class InventoryTransferScanner extends BaseScanScreen {
           navigatePop(context);
         } else if (context.mounted) {
           if (scanResult.message == null) {
-            controller.start();
+            controller.safeStart();
             hasScanned = false;
           } else {
             handleInvalidCode(context, controller, code, scanResult.message);
@@ -125,8 +126,8 @@ class InventoryTransferScanner extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override
@@ -153,7 +154,7 @@ class InventoryTransferScanner extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         navigatePop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;

@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -6,6 +7,8 @@ import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/scanner/provider/scan_message_provider.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
+import 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart';
 import 'package:packer/features/views/widgets/show_alert_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -46,10 +49,14 @@ abstract class BaseScanScreen extends StatefulWidget {
       null;
 }
 
-class _BaseScanScreenState extends State<BaseScanScreen> {
-  MobileScannerController? controller;
+class _BaseScanScreenState extends State<BaseScanScreen>
+    with ScannerRecoveryMixin<BaseScanScreen> {
+  late final MobileScannerController controller;
   bool _flash = false;
   bool hasScanned = false;
+
+  @override
+  MobileScannerController get scannerController => controller;
 
   @override
   void initState() {
@@ -63,25 +70,19 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
       formats: [
         BarcodeFormat.qrCode,
       ], // Limit to only for QR code
-      autoStart: true,
+      // The camera is started by this screen only. Letting `MobileScanner`
+      // auto start it as well makes the two starts race, and the loser fails
+      // with "The MobileScannerController is already running".
+      autoStart: false,
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // if already started
-      controller?.stop();
-      await Future.delayed(const Duration(milliseconds: 300));
-
-      controller?.start();
-
-      widget.onScreenCreated(context);
-
-      controller?.addListener(_onControllerChanged);
-    });
+    controller.addListener(_onControllerChanged);
+    initScanner(onStarted: () => widget.onScreenCreated(context));
   }
 
   void _onControllerChanged() {
     // if start then has Scanned false
-    if (controller!.value.isRunning) {
+    if (controller.value.isRunning) {
       hasScanned = false;
     }
   }
@@ -89,18 +90,18 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
   @override
   void reassemble() {
     super.reassemble();
-    if (Platform.isAndroid) {
-      controller?.stop();
-    } else if (Platform.isIOS) {
-      controller?.start();
-    }
+    // A hot reload leaves the native camera session bound to the old state.
+    controller.safeRestart();
   }
 
   @override
   void dispose() {
-    widget.onDispose(controller!);
-    controller?.stop();
-    controller?.dispose();
+    disposeScanner();
+    controller.removeListener(_onControllerChanged);
+    widget.onDispose(controller);
+    // Release the platform camera session before the next scan screen starts
+    // its own controller.
+    unawaited(controller.safeDispose());
     super.dispose();
   }
 
@@ -115,9 +116,9 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
     return PopScope(
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
-          controller?.stop();
+          controller.safeStop();
         } else {
-          controller?.stop();
+          controller.safeStop();
           ShowAlertDialog(
             body: Text("Are you sure you want to exit?"),
             needCancel: true,
@@ -144,7 +145,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
               }
             },
             cancelFunc: () {
-              controller?.start();
+              controller.safeStart();
               navigatePop(context);
             },
           ).showAlertDialog(context);
@@ -153,7 +154,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
       canPop: false,
       child: Scaffold(
         backgroundColor: Colors.black,
-        floatingActionButton: widget.buildFloatingButton(context, controller!),
+        floatingActionButton: widget.buildFloatingButton(context, controller),
         floatingActionButtonLocation: widget.floatingActionButtonLocation,
         body: Stack(
           children: [
@@ -161,13 +162,12 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
               fit: BoxFit.cover,
               scanWindow: scanWindow,
               controller: controller,
-              errorBuilder: (context, error) =>
-                  ScannerErrorWidget(error: error),
+              errorBuilder: (context, error) => buildScannerError(error),
               onDetect: (barcodes) async {
                 final code = barcodes.barcodes.first.rawValue ?? '';
                 if (hasScanned) return;
                 hasScanned = true;
-                await widget.onCodeDetected(context, code, controller!);
+                await widget.onCodeDetected(context, code, controller);
               },
             ),
             _buildScanWindow(scanWindow),
@@ -177,12 +177,11 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
                 right: 4.w * 3,
                 child: _buildFlashButton(),
               ),
-            if (widget.buildTimer(context, controller!) != null)
+            if (widget.buildTimer(context, controller) != null)
               Positioned(
                 top: 8.h * 12,
                 right: 12.w,
-                child:
-                    widget.buildTimer(context, controller!) ?? const SizedBox(),
+                child: widget.buildTimer(context, controller) ?? const SizedBox(),
               ),
             Positioned(
               top: 8.h * 8,
@@ -201,7 +200,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
                 left: 4.w * 3,
                 child: IconButton(
                   onPressed: () {
-                    controller?.stop();
+                    controller.safeStop();
                     ShowAlertDialog(
                       body: Text("Are you sure you want to exit?"),
                       needCancel: true,
@@ -215,7 +214,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
                         }
                       },
                       cancelFunc: () {
-                        controller?.start();
+                        controller.safeStart();
                         navigatePop(context);
                       },
                     ).showAlertDialog(context);
@@ -258,7 +257,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
   Widget _buildFlashButton() {
     return IconButton(
       onPressed: () async {
-        await controller?.toggleTorch();
+        await controller.toggleTorch();
         setState(() => _flash = !_flash);
       },
       icon:
@@ -268,7 +267,7 @@ class _BaseScanScreenState extends State<BaseScanScreen> {
 
   Widget _buildScanWindow(Rect scanWindow) {
     return ValueListenableBuilder(
-      valueListenable: controller!,
+      valueListenable: controller,
       builder: (context, value, child) {
         if (!value.isInitialized ||
             !value.isRunning ||
@@ -302,40 +301,4 @@ class ScannerOverlay extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class ScannerErrorWidget extends StatelessWidget {
-  final MobileScannerException error;
-
-  const ScannerErrorWidget({super.key, required this.error});
-
-  @override
-  Widget build(BuildContext context) {
-    String errorMessage;
-    switch (error.errorCode) {
-      case MobileScannerErrorCode.controllerUninitialized:
-        errorMessage = 'Controller not ready.';
-      case MobileScannerErrorCode.permissionDenied:
-        errorMessage = 'Permission denied';
-      case MobileScannerErrorCode.unsupported:
-        errorMessage = 'Scanning is unsupported on this device';
-      default:
-        errorMessage = 'Generic Error';
-    }
-
-    return ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error, color: Colors.white),
-            Text(errorMessage, style: const TextStyle(color: Colors.white)),
-            Text(error.errorDetails?.message ?? '',
-                style: const TextStyle(color: Colors.white)),
-          ],
-        ),
-      ),
-    );
-  }
 }

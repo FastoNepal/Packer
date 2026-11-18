@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/order/provider/order_provider.dart';
@@ -69,7 +70,7 @@ class BasketScanScreen extends BaseScanScreen {
     Provider.of<OrderProvider>(context, listen: false)
         .clearBasket(code); // Set the basket code for order provider
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       if (!code.toLowerCase().contains("basket")) {
@@ -97,7 +98,7 @@ class BasketScanScreen extends BaseScanScreen {
         } else {
           if (bucketResult.message == null) {
             removeLoading(context);
-            controller.start();
+            controller.safeStart();
             _processing = false;
           } else {
             removeLoading(context);
@@ -147,14 +148,14 @@ class BasketScanScreen extends BaseScanScreen {
         Navigator.pop(context); // dismiss dialog
         // removeLoading(context);
         // removeLoading(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

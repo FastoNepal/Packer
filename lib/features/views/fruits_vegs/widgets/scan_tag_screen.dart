@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/extensions/list_extension.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
@@ -122,7 +123,7 @@ class ScanTagScreen extends BaseScanScreen {
   Future<void> onCodeDetected(BuildContext context, String code,
       MobileScannerController controller) async {
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       final unit =
@@ -154,7 +155,7 @@ class ScanTagScreen extends BaseScanScreen {
         ),
       );
 
-      controller.start();
+      controller.safeStart();
     } catch (e) {
       handleInvalidCode(context, controller, code, e.toString());
       return;
@@ -169,21 +170,21 @@ class ScanTagScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   /// Bottom sheet showing every expected tag with a tick when scanned.
   Future<void> _showTagsSheet(
       BuildContext context, MobileScannerController controller) async {
-    await controller.stop();
+    await controller.safeStop();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -273,6 +274,6 @@ class ScanTagScreen extends BaseScanScreen {
         },
       ),
     );
-    await controller.start();
+    await controller.safeStart();
   }
 }

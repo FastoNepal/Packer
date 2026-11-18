@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/low_stock/provider/stock_provider.dart';
@@ -70,7 +71,7 @@ class CartonScanScreen extends BaseScanScreen {
     _isProcessing = true;
 
     try {
-      await controller.stop();
+      await controller.safeStop();
       HapticFeedback.heavyImpact();
 
       showLoading(context);
@@ -141,14 +142,14 @@ class CartonScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () async {
         navigatePop(context);
-        await controller.start();
+        await controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

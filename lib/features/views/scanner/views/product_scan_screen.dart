@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -241,7 +242,7 @@ class ProductScanScreen extends BaseScanScreen {
               okFunc: () async {
                 await navigatePop(context);
                 if (!context.mounted) return;
-                await controller.stop();
+                await controller.safeStop();
                 if (!context.mounted) return;
                 navigateReplacement(
                   context,
@@ -290,7 +291,7 @@ class ProductScanScreen extends BaseScanScreen {
       return GeneralElevatedButton(
         marginH: 16,
         onPressed: () async {
-          controller.stop();
+          controller.safeStop();
           final scanned = provider.scannedUnits.length;
 
           if (scanned == 0) {
@@ -307,7 +308,7 @@ class ProductScanScreen extends BaseScanScreen {
             disableBackground: true,
             okFunc: () => Navigator.pop(context, true),
             cancelFunc: () {
-              controller.start();
+              controller.safeStart();
               Navigator.pop(context, false);
             },
           ).showAlertDialog(context);
@@ -331,7 +332,7 @@ class ProductScanScreen extends BaseScanScreen {
               okFunc: () {
                 removeLoading(context);
                 Navigator.pop(context);
-                controller.start();
+                controller.safeStart();
               },
             ).showAlertDialog(context);
           } else {
@@ -349,7 +350,7 @@ class ProductScanScreen extends BaseScanScreen {
                       'isMainStoreAudit': true,
                     });
               } else {
-                controller.start();
+                controller.safeStart();
                 Provider.of<ScanMessageProvider>(context, listen: false)
                     .setMessage(context, "Scan Product Code");
               }
@@ -425,7 +426,7 @@ class ProductScanScreen extends BaseScanScreen {
       if (hasScanned) return;
       hasScanned = true;
 
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       if (tags != null) {
@@ -501,7 +502,7 @@ class ProductScanScreen extends BaseScanScreen {
                   context, controller, code, result.message);
             } else {
               hasScanned = false;
-              controller.start();
+              controller.safeStart();
             }
           });
         } else {
@@ -512,7 +513,7 @@ class ProductScanScreen extends BaseScanScreen {
             if (!context.mounted) return;
             navigatePop(context);
 
-            controller.start();
+            controller.safeStart();
             hasScanned = false;
           });
         }
@@ -521,7 +522,7 @@ class ProductScanScreen extends BaseScanScreen {
             .scannedDamageProduct(code, context, expired: forExpiredProducts);
         if (success) showToast("Product Scanned Successfully");
         hasScanned = false;
-        controller.start();
+        controller.safeStart();
       } else if (fromStockVerification) {
         final provider =
             Provider.of<StockVerificationProvider>(context, listen: false);
@@ -553,7 +554,7 @@ class ProductScanScreen extends BaseScanScreen {
         } else {
           Future.delayed(Duration(seconds: 1), () async {
             if (!context.mounted) return;
-            await controller.start();
+            await controller.safeStart();
             hasScanned = false;
           });
         }
@@ -567,7 +568,7 @@ class ProductScanScreen extends BaseScanScreen {
                       (forDamageReceive && fromTransfer));
 
           if (result.success && context.mounted) {
-            await controller.stop();
+            await controller.safeStop();
 
             if (!context.mounted) return;
             if (needGapTime) {
@@ -575,19 +576,19 @@ class ProductScanScreen extends BaseScanScreen {
               if (!context.mounted) return;
             }
 
-            await controller.dispose();
+            await controller.safeDispose();
 
             if (!context.mounted) return;
 
             Navigator.pop(context, true);
           } else if (context.mounted) {
-            await controller.start();
+            await controller.safeStart();
             hasScanned = false;
           }
         } catch (e) {
           if (context.mounted) {
             showToast("Error: $e");
-            await controller.start();
+            await controller.safeStart();
             hasScanned = false;
           }
         }
@@ -634,7 +635,7 @@ class ProductScanScreen extends BaseScanScreen {
               await handleInvalidCode(
                   context, controller, code, result.message);
             } else {
-              await controller.start();
+              await controller.safeStart();
               hasScanned = false;
             }
           }
@@ -644,7 +645,7 @@ class ProductScanScreen extends BaseScanScreen {
           }
           if (context.mounted) {
             showToast("Error: $e");
-            await controller.start();
+            await controller.safeStart();
             hasScanned = false;
           }
         }
@@ -655,10 +656,10 @@ class ProductScanScreen extends BaseScanScreen {
         if (success) {
           showToast("Product Scanned Successfully");
           hasScanned = false;
-          controller.start();
+          controller.safeStart();
         } else {
           hasScanned = false;
-          controller.start();
+          controller.safeStart();
         }
       }
     } catch (e) {
@@ -672,7 +673,7 @@ class ProductScanScreen extends BaseScanScreen {
       //
       await handleInvalidCode(context, controller, code);
 
-      // await controller.start();
+      // await controller.safeStart();
       // rethrow;
     }
   }
@@ -701,7 +702,7 @@ class ProductScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         navigatePop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -713,8 +714,8 @@ class ProductScanScreen extends BaseScanScreen {
     _scanGapTimer?.cancel();
     _scanGapTimerData.dispose();
     // Any cleanup specific to cart item scanning
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   void _startScanGapCountdown(BuildContext context) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/audit_product/models/stock_audit_model.dart';
@@ -44,7 +45,7 @@ class AuditScanScreen extends BaseScanScreen {
   Future<void> onCodeDetected(BuildContext context, String code,
       MobileScannerController controller) async {
     try {
-      await controller.stop();
+      await controller.safeStop();
       final provider = context.read<StockAuditProvider>();
       final result = provider.addScan(code);
 
@@ -55,12 +56,12 @@ class AuditScanScreen extends BaseScanScreen {
         case AuditScanResult.duplicate:
           HapticFeedback.mediumImpact();
           _updateMessage(context);
-          await controller.start();
+          await controller.safeStart();
           return;
         case AuditScanResult.ok:
           HapticFeedback.lightImpact();
           _updateMessage(context);
-          await controller.start();
+          await controller.safeStart();
           return;
       }
     } catch (e) {
@@ -76,7 +77,7 @@ class AuditScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
   }
@@ -152,7 +153,7 @@ class AuditScanScreen extends BaseScanScreen {
     MobileScannerController controller,
     StockAuditProvider provider,
   ) async {
-    await controller.stop();
+    await controller.safeStop();
 
     ShowAlertDialog(
       title: 'Submit Audit',
@@ -164,12 +165,12 @@ class AuditScanScreen extends BaseScanScreen {
         if (ok) {
           navigatePop(context); // leave scan screen
         } else {
-          controller.start();
+          controller.safeStart();
         }
       },
       cancelFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
   }
@@ -191,7 +192,7 @@ class AuditScanScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

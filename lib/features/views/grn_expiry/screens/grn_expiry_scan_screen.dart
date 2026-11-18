@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
@@ -30,11 +31,11 @@ class GrnExpiryScanScreen extends BaseScanScreen {
   @override
   Future<void> onCodeDetected(BuildContext context, String code,
       MobileScannerController controller) async {
-    controller.stop();
+    controller.safeStop();
     HapticFeedback.heavyImpact();
     if (code.trim().isEmpty) {
       showToast('Invalid QR');
-      controller.start();
+      controller.safeStart();
       return;
     }
 
@@ -45,7 +46,7 @@ class GrnExpiryScanScreen extends BaseScanScreen {
     } catch (e) {
       removeLoading(context);
       showToast(e.toString());
-      controller.start();
+      controller.safeStart();
       return;
     }
 
@@ -55,7 +56,7 @@ class GrnExpiryScanScreen extends BaseScanScreen {
     if (submitted == true) {
       navigatePop(context);
     } else {
-      controller.start();
+      controller.safeStart();
     }
   }
 

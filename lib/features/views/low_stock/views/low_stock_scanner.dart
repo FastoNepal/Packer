@@ -1,11 +1,12 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:developer';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart' hide BarcodeOverlay;
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
+import 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -31,15 +32,16 @@ class LowStockScanner extends StatefulWidget {
   State<LowStockScanner> createState() => _LowStockScannerState();
 }
 
-class _LowStockScannerState extends State<LowStockScanner> {
+class _LowStockScannerState extends State<LowStockScanner>
+    with ScannerRecoveryMixin<LowStockScanner> {
+  @override
+  MobileScannerController get scannerController => controller!;
+
   @override
   void reassemble() {
     super.reassemble();
-    if (Platform.isAndroid) {
-      controller?.stop();
-    } else if (Platform.isIOS) {
-      controller?.start();
-    }
+    // A hot reload leaves the native camera session bound to the old state.
+    controller?.safeRestart();
   }
 
   final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
@@ -50,8 +52,8 @@ class _LowStockScannerState extends State<LowStockScanner> {
   @override
   void initState() {
     super.initState();
-    controller = MobileScannerController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {});
+    controller = MobileScannerController(autoStart: false);
+    initScanner();
   }
 
   var _flash = false;
@@ -60,7 +62,7 @@ class _LowStockScannerState extends State<LowStockScanner> {
     try {
       if (hasScanned) return;
       hasScanned = true;
-      controller?.stop();
+      controller?.safeStop();
 
       HapticFeedback.heavyImpact();
 
@@ -74,7 +76,7 @@ class _LowStockScannerState extends State<LowStockScanner> {
           Navigator.pop(context);
           hasScanned = false;
         } else if (mounted) {
-          controller?.start();
+          controller?.safeStart();
           hasScanned = false;
         }
       } else {
@@ -95,7 +97,7 @@ class _LowStockScannerState extends State<LowStockScanner> {
             handleInvalidQr(code, message: value.message);
           } else {
             hasScanned = false;
-            controller?.start();
+            controller?.safeStart();
           }
         }
       }
@@ -112,16 +114,17 @@ class _LowStockScannerState extends State<LowStockScanner> {
         Navigator.pop(context);
 
         removeLoading(context);
-        controller?.start();
+        controller?.safeStart();
       },
     ).showAlertDialog(context);
-    controller?.start();
+    controller?.safeStart();
     hasScanned = false;
   }
 
   @override
   void dispose() {
-    controller?.dispose();
+    disposeScanner();
+    controller?.safeDispose();
     super.dispose();
   }
 
@@ -226,9 +229,7 @@ class _LowStockScannerState extends State<LowStockScanner> {
             fit: BoxFit.cover,
             scanWindow: scanWindow,
             controller: controller,
-            errorBuilder: (context, error) {
-              return ScannerErrorWidget(error: error);
-            },
+            errorBuilder: (context, error) => buildScannerError(error),
             onDetect: (barcodes) {
               final code = barcodes.barcodes.first.rawValue.toString();
               checkQr(code);

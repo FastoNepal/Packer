@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hive/hive.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_constants.dart';
 import 'package:packer/constants/app_urls.dart';
 import 'package:packer/constants/navigation_constants.dart';
@@ -751,7 +752,7 @@ class StockProvider extends ChangeNotifier {
       body: const Text("Invalid QR"),
       okFunc: () {
         Navigator.pop(context);
-        controller?.start();
+        controller?.safeStart();
       },
     ).showAlertDialog(context);
   }

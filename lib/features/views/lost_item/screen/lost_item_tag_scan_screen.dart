@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
 import 'package:packer/features/views/scanner/views/base_scan_screen.dart';
@@ -43,7 +44,7 @@ class LostItemTagScanScreen extends BaseScanScreen {
   Future<void> onCodeDetected(BuildContext context, String code,
       MobileScannerController controller) async {
     HapticFeedback.heavyImpact();
-    controller.stop();
+    controller.safeStop();
 
     try {
       if (!code.contains('-')) {
@@ -57,21 +58,21 @@ class LostItemTagScanScreen extends BaseScanScreen {
 
       if (scannedTags.contains(code)) {
         showToast('Tag already scanned');
-        controller.start();
+        controller.safeStart();
         return;
       }
 
       scannedTags.add(code);
       tagCount.value = scannedTags.length;
       showToast('Tag scanned (${scannedTags.length})');
-      controller.start();
+      controller.safeStart();
     } catch (e) {
       await ShowAlertDialog(
         body:
             Text('Invalid QR: ${e.toString().replaceFirst('Exception: ', '')}'),
         okFunc: () {
           Navigator.pop(context);
-          controller.start();
+          controller.safeStart();
         },
       ).showAlertDialog(context);
     }
@@ -79,8 +80,8 @@ class LostItemTagScanScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

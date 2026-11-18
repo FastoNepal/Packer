@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
 import 'package:packer/features/views/lost_item/enum/lost_reason_enum.dart';
@@ -70,7 +71,7 @@ class CartItemScanScreen extends BaseScanScreen {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
             onPressed: () async {
-              controller.stop();
+              controller.safeStop();
 
               // ask for confirmation to report lost item with reason
               bool? confirmation = await ShowAlertDialog(
@@ -86,7 +87,7 @@ class CartItemScanScreen extends BaseScanScreen {
               ).showAlertDialog(context);
 
               if (confirmation == null || !confirmation) {
-                controller.start();
+                controller.safeStart();
                 return;
               }
 
@@ -102,7 +103,7 @@ class CartItemScanScreen extends BaseScanScreen {
                     )
                     .toList(),
               );
-              controller.start();
+              controller.safeStart();
             },
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -134,7 +135,7 @@ class CartItemScanScreen extends BaseScanScreen {
       if (hasScanned) return;
       hasScanned = true;
 
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
       // showLoading(context);
 
@@ -159,7 +160,7 @@ class CartItemScanScreen extends BaseScanScreen {
           handleInvalidCode(context, controller, code, result.message);
         } else {
           hasScanned = false;
-          controller.start();
+          controller.safeStart();
         }
       }
     } catch (e) {
@@ -175,7 +176,7 @@ class CartItemScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -183,7 +184,7 @@ class CartItemScanScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

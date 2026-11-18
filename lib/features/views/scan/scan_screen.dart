@@ -1,13 +1,14 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:convert';
 import 'dart:developer';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
@@ -17,6 +18,10 @@ import 'package:packer/features/views/packer_transfer/provider/packer_transfer_p
 import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
 import 'package:packer/features/views/widgets/show_alert_dialog.dart';
 import 'package:provider/provider.dart';
+
+// The stand alone scan screens below reuse this screen's scanner widgets.
+export 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart'
+    show ScannerErrorWidget;
 
 @Deprecated("Use other screens")
 class ScanScreen extends StatefulWidget {
@@ -47,15 +52,16 @@ class ScanScreen extends StatefulWidget {
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends State<ScanScreen> {
+class _ScanScreenState extends State<ScanScreen>
+    with ScannerRecoveryMixin<ScanScreen> {
+  @override
+  MobileScannerController get scannerController => controller!;
+
   @override
   void reassemble() {
     super.reassemble();
-    if (Platform.isAndroid) {
-      controller?.stop();
-    } else if (Platform.isIOS) {
-      controller?.start();
-    }
+    // A hot reload leaves the native camera session bound to the old state.
+    controller?.safeRestart();
   }
 
   MobileScannerController? controller;
@@ -64,7 +70,7 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   void initState() {
     super.initState();
-    controller = MobileScannerController();
+    controller = MobileScannerController(autoStart: false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.isfromCartItem) {
         // Provider.of<OrderProvider>(context, listen: false)
@@ -73,6 +79,7 @@ class _ScanScreenState extends State<ScanScreen> {
     });
     Provider.of<PackerTransferProvider>(context, listen: false)
         .resetHasScanned();
+    initScanner();
   }
 
   var _flash = false;
@@ -80,7 +87,7 @@ class _ScanScreenState extends State<ScanScreen> {
   checkQr(String code) async {
     if (hasScanned) return;
     hasScanned = true;
-    controller?.stop();
+    controller?.safeStop();
 
     log(code, name: "qr code data");
 
@@ -97,7 +104,7 @@ class _ScanScreenState extends State<ScanScreen> {
               .onScanCarton(context, code);
         }
         if (val == false) {
-          controller?.start();
+          controller?.safeStart();
         }
       }
       hasScanned = false;
@@ -118,7 +125,7 @@ class _ScanScreenState extends State<ScanScreen> {
           //     .checkBasketQr(context, controller, code, false);
         }
         // if (val == false) {
-        //   controller?.start();
+        //   controller?.safeStart();
         // }
       }
       hasScanned = false;
@@ -155,16 +162,17 @@ class _ScanScreenState extends State<ScanScreen> {
         body: const Text("Invalid QR"),
         okFunc: () {
           Navigator.pop(context);
-          controller?.start();
+          controller?.safeStart();
         },
       ).showAlertDialog(context);
-      controller?.start();
+      controller?.safeStart();
     }
   }
 
   @override
   void dispose() {
-    controller?.dispose();
+    disposeScanner();
+    controller?.safeDispose();
     super.dispose();
   }
 
@@ -273,9 +281,7 @@ class _ScanScreenState extends State<ScanScreen> {
             fit: BoxFit.cover,
             scanWindow: scanWindow,
             controller: controller,
-            errorBuilder: (context, error) {
-              return ScannerErrorWidget(error: error);
-            },
+            errorBuilder: (context, error) => buildScannerError(error),
             onDetect: (barcodes) {
               // if (widget.isfromCartItem) {
               //   Provider.of<OrderProvider>(context, listen: false).checkItemQr(
@@ -574,51 +580,5 @@ class BarcodeOverlay extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) {
     return false;
-  }
-}
-
-class ScannerErrorWidget extends StatelessWidget {
-  const ScannerErrorWidget({super.key, required this.error});
-
-  final MobileScannerException error;
-
-  @override
-  Widget build(BuildContext context) {
-    String errorMessage;
-
-    switch (error.errorCode) {
-      case MobileScannerErrorCode.controllerUninitialized:
-        errorMessage = 'Controller not ready.';
-      case MobileScannerErrorCode.permissionDenied:
-        errorMessage = 'Permission denied';
-      case MobileScannerErrorCode.unsupported:
-        errorMessage = 'Scanning is unsupported on this device';
-      default:
-        errorMessage = 'Generic Error';
-        break;
-    }
-
-    return ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: Icon(Icons.error, color: Colors.white),
-            ),
-            Text(
-              errorMessage,
-              style: const TextStyle(color: Colors.white),
-            ),
-            Text(
-              error.errorDetails?.message ?? '',
-              style: const TextStyle(color: Colors.white),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

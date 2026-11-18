@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/profile/provider/order_return_provider.dart';
@@ -36,7 +37,7 @@ class OrderReturnScanner extends BaseScanScreen {
     if (hasScanned) return;
     hasScanned = true;
     HapticFeedback.heavyImpact();
-    controller.stop();
+    controller.safeStop();
 
     try {
       if (product) {
@@ -51,7 +52,7 @@ class OrderReturnScanner extends BaseScanScreen {
             await Provider.of<OrderReturnProvider>(context, listen: false)
                 .onScanProduct(context, productId, code);
         if (result.success) {
-          controller.start();
+          controller.safeStart();
           hasScanned = false;
           Provider.of<OrderReturnProvider>(context, listen: false)
               .initScannedTagsList();
@@ -60,7 +61,7 @@ class OrderReturnScanner extends BaseScanScreen {
           if (result.message != null) {
             hanldeInvalidCode(context, controller, code, result.message);
           } else {
-            controller.start();
+            controller.safeStart();
           }
         }
       } else if (rack) {
@@ -72,7 +73,7 @@ class OrderReturnScanner extends BaseScanScreen {
             await Provider.of<OrderReturnProvider>(context, listen: false)
                 .onScanRack(context, code, productId);
         if (result.success) {
-          controller.start();
+          controller.safeStart();
           hasScanned = false;
           Provider.of<OrderReturnProvider>(context, listen: false)
               .initScannedTagsList();
@@ -86,7 +87,7 @@ class OrderReturnScanner extends BaseScanScreen {
           if (result.message != null) {
             hanldeInvalidCode(context, controller, code, result.message);
           } else {
-            controller.start();
+            controller.safeStart();
           }
         }
       } else {
@@ -106,7 +107,7 @@ class OrderReturnScanner extends BaseScanScreen {
           if (result.message != null) {
             hanldeInvalidCode(context, controller, code, result.message);
           } else {
-            controller.start();
+            controller.safeStart();
           }
         }
       }
@@ -124,7 +125,7 @@ class OrderReturnScanner extends BaseScanScreen {
       body: Text("Invalid QR ${message ?? detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -132,8 +133,8 @@ class OrderReturnScanner extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

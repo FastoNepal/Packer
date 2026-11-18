@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/api/error_handler.dart';
 import 'package:packer/features/views/product/provider/product_provider.dart';
@@ -58,12 +59,12 @@ class UnitProductScannerScreen extends BaseScanScreen {
               GeneralElevatedButton(
                 marginH: 16,
                 onPressed: () async {
-                  controller.stop();
+                  controller.safeStop();
                   // final scanned = provider.unitVerifyModels.length;
 
                   // if (scanned >= ProductProvider.maxProductCount - 1) {
                   //   ErrorHandler.alertDialog(context, "You can only scan ${ProductProvider.maxProductCount} products");
-                  //   controller.start();
+                  //   controller.safeStart();
                   //   return;
                   // }
 
@@ -77,7 +78,7 @@ class UnitProductScannerScreen extends BaseScanScreen {
                     disableBackground: true,
                     okFunc: () => Navigator.pop(context, true),
                     cancelFunc: () {
-                      controller.start();
+                      controller.safeStart();
                       Navigator.pop(context, false);
                     },
                   ).showAlertDialog(context);
@@ -85,7 +86,7 @@ class UnitProductScannerScreen extends BaseScanScreen {
                   if (shouldContinue != true) return;
                   if (!context.mounted) return;
                   // showLoading(context);
-                  controller.start();
+                  controller.safeStart();
                   provider.switchToNextProduct(context);
                   // navigatePop(context);
 
@@ -107,12 +108,12 @@ class UnitProductScannerScreen extends BaseScanScreen {
               GeneralElevatedButton(
                 marginH: 16,
                 onPressed: () async {
-                  controller.stop();
+                  controller.safeStop();
                   final scanned = provider.scannedUnits.length;
 
                   if (scanned == 0) {
                     ErrorHandler.alertDialog(context, "No tags scanned");
-                    controller.start();
+                    controller.safeStart();
                     return;
                   }
 
@@ -126,7 +127,7 @@ class UnitProductScannerScreen extends BaseScanScreen {
                     disableBackground: true,
                     okFunc: () => Navigator.pop(context, true),
                     cancelFunc: () {
-                      controller.start();
+                      controller.safeStart();
                       Navigator.pop(context, false);
                     },
                   ).showAlertDialog(context);
@@ -152,7 +153,7 @@ class UnitProductScannerScreen extends BaseScanScreen {
     if (hasScanned) return;
     hasScanned = true;
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       log("code: $code");
@@ -169,10 +170,10 @@ class UnitProductScannerScreen extends BaseScanScreen {
       final success = await Provider.of<ProductProvider>(context, listen: false)
           .handleProductScan(context, code);
       if (success && context.mounted) {
-        controller.start();
+        controller.safeStart();
         Navigator.pop(context);
       } else {
-        controller.start();
+        controller.safeStart();
       }
     } catch (e) {
       handleInvalidCode(context, controller, code);
@@ -189,7 +190,7 @@ class UnitProductScannerScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () {
         Navigator.pop(context);
-        controller.start();
+        controller.safeStart();
       },
     ).showAlertDialog(context);
     hasScanned = false;
@@ -197,8 +198,8 @@ class UnitProductScannerScreen extends BaseScanScreen {
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

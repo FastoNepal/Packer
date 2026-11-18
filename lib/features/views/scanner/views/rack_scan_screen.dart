@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/constants/navigation_constants.dart';
 import 'package:packer/controllers/services/navigate.dart';
@@ -93,7 +94,7 @@ class RackScanScreen extends BaseScanScreen {
     _isProcessing = true;
 
     try {
-      await controller.stop();
+      await controller.safeStop();
       HapticFeedback.heavyImpact();
 
       if (!code.contains("rack")) {
@@ -128,7 +129,7 @@ class RackScanScreen extends BaseScanScreen {
 
             showToast("Rack scanned successfully");
           } else if (context.mounted) {
-            await controller.start();
+            await controller.safeStart();
           }
         } else if (code.contains(rackCode!)) {
           if (context.mounted) {
@@ -153,8 +154,8 @@ class RackScanScreen extends BaseScanScreen {
       } else if (rackCode != null && !needAPICallCarton) {
         if (code.contains(rackCode!)) {
           if (context.mounted) {
-            await controller.stop();
-            await controller.dispose();
+            await controller.safeStop();
+            await controller.safeDispose();
             await Future.delayed(Duration(milliseconds: 500));
             navigatePop(context, true);
             showToast("Rack scanned successfully");
@@ -171,13 +172,13 @@ class RackScanScreen extends BaseScanScreen {
 
 
         if (result && context.mounted) {
-          await controller.stop();
-          await controller.dispose();
+          await controller.safeStop();
+          await controller.safeDispose();
           await Future.delayed(Duration(milliseconds: 500));
           navigatePop(context, true);
           showToast("Rack Assigned successfully");
         } else {
-          if (context.mounted) await controller.start();
+          if (context.mounted) await controller.safeStart();
         }
       } else if (forDamage) {
         // Old code
@@ -187,7 +188,7 @@ class RackScanScreen extends BaseScanScreen {
         //           .postDamageProductTags(context, productId, code);
 
         // if (!result) {
-        //   controller.start();
+        //   controller.safeStart();
         // }
         // if (result && context.mounted) {
         //   showToast("Rack Scanned Successfully");
@@ -207,18 +208,18 @@ class RackScanScreen extends BaseScanScreen {
         // new code
         // for assigning damage rack
         // return rack code to previous screen
-        await controller.stop();
+        await controller.safeStop();
         if (context.mounted) {
           showToast("Rack scanned successfully");
-          await controller.stop();
-          await controller.dispose();
+          await controller.safeStop();
+          await controller.safeDispose();
           await Future.delayed(Duration(milliseconds: 500));
           await navigatePop(context, code);
         }
       } else if (forDamageRequest) {
         // for assigning damage rack in damage request
         // return rack code to previous screen
-        await controller.stop();
+        await controller.safeStop();
         if (context.mounted) {
           final success =
               await Provider.of<DamageProductController>(context, listen: false)
@@ -226,12 +227,12 @@ class RackScanScreen extends BaseScanScreen {
 
           if (success) {
             showToast("Rack scanned successfully");
-            controller.stop();
-            controller.dispose();
+            controller.safeStop();
+            controller.safeDispose();
             await Future.delayed(Duration(milliseconds: 500));
             navigatePop(context, code);
           } else {
-            await controller.start();
+            await controller.safeStart();
           }
         }
       } else if (context.mounted) {
@@ -265,7 +266,7 @@ class RackScanScreen extends BaseScanScreen {
           if (result.message != null) {
             handleInvalidCode(context, controller, code, result.message!);
           } else {
-            if (context.mounted) await controller.start();
+            if (context.mounted) await controller.safeStart();
           }
         }
       }
@@ -287,14 +288,14 @@ class RackScanScreen extends BaseScanScreen {
       body: Text(message ?? "Invalid QR ${detectQrMessage(code)}"),
       okFunc: () async {
         Navigator.pop(context);
-        await controller.start();
+        await controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 }

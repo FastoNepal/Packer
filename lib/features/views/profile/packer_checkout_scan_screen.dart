@@ -1,17 +1,18 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart' hide BarcodeOverlay;
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
+import 'package:packer/features/views/scanner/utils/scanner_recovery_mixin.dart';
 import 'package:packer/constants/app_colors.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/controllers/services/validation_mixin.dart';
 import 'package:packer/features/views/auth/provider/home_provider.dart';
 import 'package:packer/features/views/scan/scan_screen.dart'
-    show ScannerOverlay, BarcodeOverlay, ScannerErrorWidget;
+    show ScannerOverlay, BarcodeOverlay;
 import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
 import 'package:packer/features/views/widgets/show_alert_dialog.dart';
 import 'package:packer/utils/encode_decode_utils.dart';
@@ -32,7 +33,11 @@ class PackerCheckoutScanScreen extends StatefulWidget {
       _PackerCheckoutScanScreenState();
 }
 
-class _PackerCheckoutScanScreenState extends State<PackerCheckoutScanScreen> {
+class _PackerCheckoutScanScreenState extends State<PackerCheckoutScanScreen>
+    with ScannerRecoveryMixin<PackerCheckoutScanScreen> {
+  @override
+  MobileScannerController get scannerController => controller!;
+
   MobileScannerController? controller;
   bool hasScanned = false;
   bool _flash = false;
@@ -40,29 +45,28 @@ class _PackerCheckoutScanScreenState extends State<PackerCheckoutScanScreen> {
   @override
   void initState() {
     super.initState();
-    controller = MobileScannerController();
+    controller = MobileScannerController(autoStart: false);
+    initScanner();
   }
 
   @override
   void reassemble() {
     super.reassemble();
-    if (Platform.isAndroid) {
-      controller?.stop();
-    } else if (Platform.isIOS) {
-      controller?.start();
-    }
+    // A hot reload leaves the native camera session bound to the old state.
+    controller?.safeRestart();
   }
 
   @override
   void dispose() {
-    controller?.dispose();
+    disposeScanner();
+    controller?.safeDispose();
     super.dispose();
   }
 
   Future<void> checkQr(String code) async {
     if (hasScanned) return;
     hasScanned = true;
-    controller?.stop();
+    controller?.safeStop();
 
     HapticFeedback.heavyImpact();
 
@@ -126,7 +130,7 @@ class _PackerCheckoutScanScreenState extends State<PackerCheckoutScanScreen> {
       okFunc: () {
         Navigator.pop(context);
         hasScanned = false;
-        controller?.start();
+        controller?.safeStart();
       },
     ).showAlertDialog(context);
   }
@@ -207,9 +211,7 @@ class _PackerCheckoutScanScreenState extends State<PackerCheckoutScanScreen> {
             fit: BoxFit.cover,
             scanWindow: scanWindow,
             controller: controller,
-            errorBuilder: (context, error) {
-              return ScannerErrorWidget(error: error);
-            },
+            errorBuilder: (context, error) => buildScannerError(error),
             onDetect: (barcodes) {
               checkQr(barcodes.barcodes.first.rawValue.toString());
             },

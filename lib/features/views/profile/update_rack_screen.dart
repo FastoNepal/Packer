@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/src/mobile_scanner_controller.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/auth/provider/home_provider.dart';
 import 'package:packer/features/views/profile/provider/rack_update_provider.dart';
@@ -35,7 +36,7 @@ class UpdateRackScreen extends BaseScanScreen {
     if (hasScanned) return;
     hasScanned = true;
     try {
-      controller.stop();
+      controller.safeStop();
       HapticFeedback.heavyImpact();
 
       final updateRackProvider =
@@ -45,14 +46,14 @@ class UpdateRackScreen extends BaseScanScreen {
 
       if (productId != null) {
         await updateRackProvider.updateRack(context, code, productId!);
-        controller.start();
+        controller.safeStart();
         return;
       } else if (homeProvider.isMainStore()) {
         await updateRackProvider.callCartonInfoApi(context, code);
-        controller.start();
+        controller.safeStart();
       } else {
         await updateRackProvider.getProductId(context, code);
-        controller.start();
+        controller.safeStart();
       }
     } catch (e) {
       handleInvalidCode(context, controller, code);
@@ -69,15 +70,15 @@ class UpdateRackScreen extends BaseScanScreen {
       body: Text("Invalid QR ${detectQrMessage(code)}"),
       okFunc: () async {
         navigatePop(context);
-        await controller.start();
+        await controller.safeStart();
       },
     ).showAlertDialog(context);
   }
 
   @override
   void onDispose(MobileScannerController controller) async {
-    await controller.stop();
-    await controller.dispose();
+    await controller.safeStop();
+    await controller.safeDispose();
   }
 
   @override

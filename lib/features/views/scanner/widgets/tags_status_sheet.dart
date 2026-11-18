@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
 
 /// Bottom sheet content listing every expected tag with a tick when scanned.
 ///
@@ -104,12 +105,12 @@ Future<void> showTagsStatusSheet({
   required MobileScannerController controller,
   required WidgetBuilder content,
 }) async {
-  await controller.stop();
+  await controller.safeStop();
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: content,
   );
-  await controller.start();
+  await controller.safeStart();
 }
