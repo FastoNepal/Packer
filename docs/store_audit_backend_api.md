@@ -1,23 +1,23 @@
-# Store Audit — Backend API Spec
+# Rack Audit — Backend API Spec
 
 As of 2026-12-08
 
 ## Overview
 
-Store Audit needs one changed endpoint, `POST /staff/packer/stock-audit/item/`: it must accept `audit_type: "store"`, an optional `rack_identifier`, and any number of scanned units. No new endpoints are needed.
+Rack Audit needs one changed endpoint, `POST /staff/packer/stock-audit/item/`: it must accept `audit_type: "store"`, an optional `rack_identifier`, and any number of scanned units. No new endpoints are needed.
 
-Store Audit is a free-form count, rack by rack. It sits beside the existing list-based Stock Audit as a separate menu item in the Packer app and uses the same audit session.
+Rack Audit is a free-form count, rack by rack. It sits beside the existing list-based Stock Audit as a separate menu item in the Packer app and uses the same audit session.
 
 App flow:
 
-1. Staff open Store Audit. If no audit session exists, the app starts one (`POST stock-audit/start/`). If the session is completed, the menu is blocked.
+1. Staff open Rack Audit. If no audit session exists, the app starts one (`POST stock-audit/start/`). If the session is completed, the menu is blocked.
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they physically find. There is no expected count: fewer or more than stock is valid.
 5. Staff submit. The app sends one audit item for that product on that rack, then returns to step 3.
 6. Staff can change rack at any time when no product is in progress, which returns to step 2.
 
-The app build is live on `dev` (commit `39a29ea`); it fails on submit until the backend changes below ship.
+The app build is live on `dev` (commit `39a29ea`). The backend changes below have shipped.
 
 ## Submit audit item
 
@@ -79,7 +79,7 @@ These three endpoints need no change; the app depends on the response fields lis
 | `GET /staff/packer/stock-audit/` | Get the current `audit_id` when the scanner opens | `audit_id` (must be set once the audit has started) |
 | `POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` | Validate the rack and show product names | `products[].id`, `name`, `quantity` (already used by Lost Item) |
 
-The packer summary's `audit_status` (`not_created`, `ongoing`, `completed`) decides whether the menu starts, opens, or blocks Store Audit.
+The packer summary's `audit_status` (`not_created`, `ongoing`, `completed`) decides whether the menu starts, opens, or blocks Rack Audit.
 
 ## Open questions and acceptance
 

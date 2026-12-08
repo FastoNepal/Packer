@@ -223,10 +223,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     }
 
-    if (!otherInfoData.any((e) => e['title'] == 'Store Audit')) {
+    if (!otherInfoData.any((e) => e['title'] == 'Rack Audit')) {
       otherInfoData.add({
         'icon': Icons.store,
-        'title': 'Store Audit',
+        'title': 'Rack Audit',
         'onTap': () {
           if (context.read<HomeProvider>().packerSummary?.auditStatus ==
               AuditStatusEnum.completed) {

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:packer/constants/app_colors.dart';
+import 'package:packer/controllers/api/app_exception.dart';
+import 'package:packer/controllers/api/error_handler.dart';
 import 'package:packer/controllers/services/show_toast_message.dart';
 import 'package:packer/features/views/audit_product/providers/store_audit_provider.dart';
 import 'package:packer/features/views/scanner/provider/scan_message_provider.dart';
@@ -12,12 +14,12 @@ import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
 import 'package:packer/features/views/widgets/show_alert_dialog.dart';
 import 'package:provider/provider.dart';
 
-/// Store audit: scan rack → scan any product's units (any count) → submit →
+/// Rack audit: scan rack → scan any product's units (any count) → submit →
 /// next product on the same rack, or change rack.
 class StoreAuditScanScreen extends BaseScanScreen {
   const StoreAuditScanScreen({super.key})
       : super(
-          scanTitle: 'Store Audit',
+          scanTitle: 'Rack Audit',
           showFlash: true,
           showBackButton: true,
           floatingActionButtonLocation:
@@ -123,13 +125,27 @@ class StoreAuditScanScreen extends BaseScanScreen {
     ).showAlertDialog(context);
   }
 
+  /// DRF field errors ({"scanned_tags": ["..."]}) miss DioClient's generic
+  /// message keys; surface the first one so staff see which tag failed.
+  String _errorText(Object e) {
+    if (e is AppException &&
+        e.message == ErrorHandler.errorMessage &&
+        e.json is Map) {
+      for (final MapEntry(:key, :value) in (e.json as Map).entries) {
+        final msg = value is List && value.isNotEmpty ? value.first : value;
+        if (msg is String) return '$key: $msg';
+      }
+    }
+    return e.toString();
+  }
+
   Future<void> _submit(BuildContext context, StoreAuditProvider p) async {
     showLoading(context);
     try {
       await p.submit();
       showToast('Submitted');
     } catch (e) {
-      showToast('Failed to submit: $e');
+      showToast('Failed to submit: ${_errorText(e)}');
     } finally {
       if (context.mounted) removeLoading(context);
     }
