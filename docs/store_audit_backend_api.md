@@ -4,11 +4,11 @@ As of 2026-12-08
 
 ## Overview
 
-Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick a store, then one of its audits from `GET /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
+Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick a store; its audit comes from `POST /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
 
 App flow:
 
-1. Staff open Rack Audit. The app lists stores (`GET /stores/`); staff pick one. The app lists that store's audits (`GET /audit-view/?store_id=<id>`); staff pick one, and the scanner opens for it.
+1. Staff open Rack Audit and see store cards (`GET /stores/`). Start Audit on a card gets that store's `audit_id` (`POST /audit-view/?store_id=<id>`) and opens the rack scanner.
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they find. There is no expected count.
@@ -31,7 +31,7 @@ App flow:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `audit_id` | int | The audit picked from `audit-view/` |
+| `audit_id` | int | From `audit-view/` for the chosen store |
 | `product` | int | Product of every unit sent |
 | `product_units` | string[] | 1 or more unique tags; any count |
 | `rack_id` | string | The rack QR value |
@@ -45,6 +45,6 @@ Stock Verification also sends `carton_id` for the main store; Rack Audit does no
 
 ## Other endpoints
 
-`GET /audit-view/?store_id=<id>`. The app accepts a list (bare, or under `results` / `data`) of objects with `id` (or `audit_id`) and an optional `name` / `title`, or a single `{"audit_id": ...}`.
+`POST /audit-view/?store_id=<id>`, with `{"store_id": <id>}` in the body too (GET returns 405). The app reads `audit_id`; without it, it shows "No audit found for this store."
 
 `POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` validates the rack and names its products. The app reads `products[].id`, `name`, `quantity` (also used by Lost Item).

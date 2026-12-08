@@ -119,7 +119,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
     if (!context.mounted) return;
     ShowAlertDialog(
       title: title,
+      okTitle: title,
       needCancel: true,
+      disableBackground: true,
       body: Text(body),
       okFunc: () async {
         Navigator.pop(context);
@@ -294,7 +296,8 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                 context,
                                 controller,
                                 'Submit',
-                                'Submit $n units of ${p.productName}?',
+                                'Submit $n units of ${p.productName} '
+                                    'on rack ${p.rack}?',
                                 () => _submit(context, p, controller),
                               )
                           : null,

@@ -65,31 +65,18 @@ class StockAuditRepo {
     }
   }
 
-  /// Audits open for [storeId], as (id, label). Accepts a list (bare or
-  /// under `results`/`data`) or a single `{"audit_id": ...}`.
-  static Future<List<({int id, String label})>> getAuditView(
-      int storeId) async {
+  /// The audit for [storeId] (audit-view/), as Stock Verification gets it.
+  static Future<int> getAuditView(int storeId) async {
     final response = await DioClient().request(
-      requestType: RequestType.getWithToken,
-      url: AppUrls.getAuditViewUrl,
-      queryParameters: {"store_id": storeId},
+      // POST only (GET is 405). DioClient drops queryParameters on POST, so
+      // the query goes in the URL; the body matches Stock Verification's call.
+      requestType: RequestType.postWithToken,
+      url: '${AppUrls.getAuditViewUrl}?store_id=$storeId',
+      body: {"store_id": storeId},
     );
-    final data = response.data;
-    final List items = data is List
-        ? data
-        : data is Map && data['results'] is List
-            ? data['results']
-            : data is Map && data['data'] is List
-                ? data['data']
-                : [data];
-    return [
-      for (final e in items.whereType<Map>())
-        if (int.tryParse('${e['id'] ?? e['audit_id']}') case final id?)
-          (
-            id: id,
-            label: '${e['name'] ?? e['title'] ?? 'Audit #$id'}',
-          ),
-    ];
+    final id = int.tryParse('${response.data['audit_id']}');
+    if (id == null) throw 'No audit found for this store.';
+    return id;
   }
 
   /// Rack Audit: units counted for one product on one rack. Same endpoint
