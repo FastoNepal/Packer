@@ -110,6 +110,16 @@ class StockAuditRepo {
         .products;
   }
 
+  /// Move a product to a rack (same API as Rack Update).
+  static Future<void> updateProductRack(
+      {required String rack, required int productId}) async {
+    await DioClient().request(
+      requestType: RequestType.postWithToken,
+      url: AppUrls.updateRackUrl,
+      body: {'rack_identifier': rack, 'product_id': productId},
+    );
+  }
+
   /// Mark the whole audit session complete.
   static Future<void> completeAudit({required int auditId}) async {
     try {

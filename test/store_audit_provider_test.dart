@@ -19,4 +19,10 @@ void main() {
     p.clearProduct();
     expect(p.addTag('7-x'), StoreAuditTagResult.ok);
   });
+
+  test('rack name parsed from QR', () {
+    expect(StoreAuditProvider.rackNameOf('fasto_rack_WAR-S-F-5-L_6714'),
+        'WAR-S-F-5-L');
+    expect(StoreAuditProvider.rackNameOf('rack_A1'), 'A1');
+  });
 }

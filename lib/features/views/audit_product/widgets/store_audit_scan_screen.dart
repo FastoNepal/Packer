@@ -45,7 +45,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
   void _updateMessage(BuildContext context) {
     final p = context.read<StoreAuditProvider>();
     final message = !p.hasRack
-        ? 'Scan Rack'
+        ? p.pendingMove
+            ? 'Scan new rack for ${p.lastProductName}'
+            : 'Scan Rack'
         : !p.hasProduct
             ? 'Scan Product'
             : '${p.productName}: ${p.tags.length} scanned';
@@ -69,6 +71,20 @@ class StoreAuditScanScreen extends BaseScanScreen {
           await p.setRack(code);
         } finally {
           if (context.mounted) removeLoading(context);
+        }
+        // After Change Rack: move the last product here, no product scan.
+        if (p.pendingMove && context.mounted) {
+          _updateMessage(context);
+          await _confirm(
+            context,
+            controller,
+            'Move Product',
+            'Move ${p.lastProductName} to rack ${p.rackName}?',
+            () => _run(context, controller, p.moveLastProduct, 'Product moved',
+                'Failed to move'),
+            onCancel: p.skipMove,
+          );
+          return;
         }
       } else {
         if (!p.hasRack) throw 'Scan the rack first.';
@@ -114,7 +130,8 @@ class StoreAuditScanScreen extends BaseScanScreen {
       MobileScannerController controller,
       String title,
       String body,
-      Future<bool> Function() onOk) async {
+      Future<bool> Function() onOk,
+      {VoidCallback? onCancel}) async {
     await controller.safeStop();
     if (!context.mounted) return;
     ShowAlertDialog(
@@ -131,6 +148,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
       },
       cancelFunc: () {
         Navigator.pop(context);
+        onCancel?.call();
         controller.safeStart();
       },
     ).showAlertDialog(context);
@@ -151,23 +169,23 @@ class StoreAuditScanScreen extends BaseScanScreen {
   }
 
   /// Errors (e.g. units already verified) stay on screen until dismissed.
-  Future<bool> _submit(BuildContext context, StoreAuditProvider p,
-      MobileScannerController controller) async {
+  Future<bool> _run(BuildContext context, MobileScannerController controller,
+      Future<void> Function() action, String done, String failed) async {
     showLoading(context);
     Object? error;
     try {
-      await p.submit();
+      await action();
     } catch (e) {
       error = e;
     }
     if (!context.mounted) return true;
     removeLoading(context);
     if (error == null) {
-      showToast('Submitted');
+      showToast(done);
       return true;
     }
     HapticFeedback.heavyImpact();
-    _alert(context, controller, 'Failed to submit: ${_errorText(error)}');
+    _alert(context, controller, '$failed: ${_errorText(error)}');
     return false;
   }
 
@@ -184,10 +202,10 @@ class StoreAuditScanScreen extends BaseScanScreen {
       builder: (dialog) => AlertDialog(
         title: const Text('Leave Rack Audit?'),
         content: Text(p.hasProduct
-            ? 'Reset clears rack ${p.rack} and the ${p.tags.length} '
+            ? 'Reset clears rack ${p.rackName} and the ${p.tags.length} '
                 'unsubmitted units of ${p.productName}. Keep saves them '
                 'for when you come back.'
-            : 'Reset clears rack ${p.rack} so you start with a new rack '
+            : 'Reset clears rack ${p.rackName} so you start with a new rack '
                 'scan. Keep continues on this rack next time.'),
         actions: [
           TextButton(
@@ -239,7 +257,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
                 ),
                 child: Text(
                   [
-                    'Rack: ${p.rack}',
+                    'Rack: ${p.rackName}',
                     if (p.hasProduct) '${p.productName}: $n scanned',
                     if (p.hasProduct && !p.productOnRack) '(not on this rack)',
                   ].join('\n'),
@@ -274,9 +292,10 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                   context,
                                   controller,
                                   'Change Rack',
-                                  'Scan a different rack?',
+                                  'Scan a new rack to move '
+                                      '${p.lastProductName} there?',
                                   () async {
-                                    p.changeRack();
+                                    p.changeRack(move: true);
                                     return true;
                                   },
                                 ),
@@ -297,8 +316,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                 controller,
                                 'Submit',
                                 'Submit $n units of ${p.productName} '
-                                    'on rack ${p.rack}?',
-                                () => _submit(context, p, controller),
+                                    'on rack ${p.rackName}?',
+                                () => _run(context, controller, p.submit,
+                                    'Submitted', 'Failed to submit'),
                               )
                           : null,
                       child: Text('Submit ($n)'),
