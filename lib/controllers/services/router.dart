@@ -16,6 +16,7 @@ import 'package:packer/features/views/driver/views/in_transit_screen.dart';
 import 'package:packer/features/views/expiry_product/screens/expired_products_screen.dart';
 import 'package:packer/features/views/audit_product/screens/audit_product_screen.dart';
 import 'package:packer/features/views/audit_product/widgets/store_audit_scan_screen.dart';
+import 'package:packer/features/views/audit_product/screens/rack_audit_list_screen.dart';
 import 'package:packer/features/views/fruits_vegs/screens/fruits_vegs_screen.dart';
 import 'package:packer/features/views/inventory_transfer_main_store/views/inventory_transfer_basket_list.dart';
 import 'package:packer/features/views/inventory_transfer_main_store/views/inventory_transfer_items.dart';
@@ -723,6 +724,12 @@ class AppRouter {
                 return AuditProductScreen(
                   preselectedStore: state.extra as Store?,
                 );
+              },
+            ),
+            GoRoute(
+              path: NavigationConstants.rackAuditListRoute,
+              builder: (BuildContext context, GoRouterState state) {
+                return const RackAuditListScreen();
               },
             ),
             GoRoute(

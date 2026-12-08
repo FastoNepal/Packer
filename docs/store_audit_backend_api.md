@@ -1,99 +1,50 @@
-# Rack Audit — Backend API Spec
+# Rack Audit — Backend API
 
 As of 2026-12-08
 
 ## Overview
 
-Rack Audit needs one changed endpoint, `POST /staff/packer/stock-audit/item/`: it must accept `audit_type: "store"`, an optional `rack_identifier`, and any number of scanned units. No new endpoints are needed.
-
-Rack Audit is a free-form count, rack by rack. It sits beside the existing list-based Stock Audit as a separate menu item in the Packer app and uses the same audit session.
+Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick an audit of their store from `POST /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
 
 App flow:
 
-1. Staff open Rack Audit. The scanner opens directly, whatever the audit status; it reads the current `audit_id` (`GET stock-audit/`).
+1. Staff open Rack Audit. The app calls `POST /audit-view/` with `{"store_id": <user's store>}` and lists the audits; staff pick one, and the scanner opens for it.
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
-4. Staff scan as many units of that product as they physically find. There is no expected count: fewer or more than stock is valid.
-5. Staff submit. The app sends one audit item for that product on that rack, then returns to step 3.
-6. Staff can change rack at any time when no product is in progress, which returns to step 2.
+4. Staff scan as many units of that product as they find. There is no expected count.
+5. Staff submit. The app sends that product's units for that rack, then returns to step 3.
+6. After at least one submit on the rack, Change Rack appears and returns to step 2.
+7. On leaving, staff choose Keep (resume this rack next time) or Reset (start with a new rack scan).
 
-The app build is live on `dev` (commit `39a29ea`). The backend changes below have shipped.
+## Submit
 
-## Submit audit item
-
-`POST /staff/packer/stock-audit/item/` records the units counted for one product on one rack. Auth: packer token, as today. The list-based Stock Audit keeps calling it unchanged, without `rack_identifier`.
+`POST /stores/stock-verifications/`, packer token.
 
 ```json
 {
-  "audit_id": 1,
-  "product_id": 42,
-  "audit_type": "store",
-  "scanned_tags": ["42-a1b2", "42-c3d4"],
-  "rack_identifier": "rack-xyz"
+  "audit_id": 12,
+  "product": 1793,
+  "product_units": ["1793-548-9889-30-11"],
+  "rack_id": "fasto_rack_WAR-S-F-5-L_6714"
 }
 ```
 
-| Field | Type | Required | Change | Rule |
-| --- | --- | --- | --- | --- |
-| `audit_id` | int | yes | none | Must be the packer's current audit, not completed |
-| `product_id` | int | yes | none | Any product in the store, not only the audit's expected list |
-| `audit_type` | string | yes | new value `store` | Existing values `random`, `most_sold`, `most_lost` keep working |
-| `scanned_tags` | string[] | yes | count rule relaxed | 1 or more unique tags; any count, no match to expected stock |
-| `rack_identifier` | string | no | new field | The rack QR value; store it on the audit item when present |
-
-Validation for `audit_type: "store"`:
-
-- Reject a tag that does not exist, or that belongs to a product other than `product_id`.
-- Reject a `rack_identifier` that does not match a rack in the packer's store.
-- Do not reject because the count differs from system stock, or the product is not on that rack.
-
-| Status | When | App shows |
+| Field | Type | Rule |
 | --- | --- | --- |
-| 200 | Saved | "Submitted", ready for the next product |
-| 400 | Validation failed; body names the bad field or tags | "Failed to submit: <message>" |
-| 404 | `audit_id` not found | same |
-| 409 | Audit already completed | same |
+| `audit_id` | int | The audit picked from `audit-view/` |
+| `product` | int | Product of every unit sent |
+| `product_units` | string[] | 1 or more unique tags; any count |
+| `rack_id` | string | The rack QR value |
 
-The app reads only the status code on success, so the 200 body can stay as it is today.
+Stock Verification also sends `carton_id` for the main store; Rack Audit does not.
 
-## Storage rules
+| Status | App shows |
+| --- | --- |
+| 200 / 201 | "Submitted", ready for the next product |
+| 4xx | "Failed to submit: <message>"; a DRF field error shows as `field: message` |
 
-A store-audit item is keyed by audit, product and rack, so the same product counted on two racks keeps both counts.
+## Other endpoints
 
-| Key | Second submit with the same key | Different rack, same product |
-| --- | --- | --- |
-| (`audit_id`, `product_id`, `rack_identifier`) | Replaces that rack's tags (staff recounted it) | New row; both counts kept |
+`POST /audit-view/` with `{"store_id": <id>}`. The app accepts a list (bare, or under `results` / `data`) of objects with `id` (or `audit_id`) and an optional `name` / `title`, or a single `{"audit_id": ...}`.
 
-- Product total for the audit = the sum of unique tags across its racks. A tag submitted under two racks counts once; keep the latest rack for it.
-- Store `audit_type`, `rack_identifier`, the scanned tags, the packer and the submit time on each item.
-- Items with no `rack_identifier` (the list-based Stock Audit) keep today's behaviour: one item per (`audit_id`, `product_id`).
-- Whether store-audit items count toward `completed_products` is undecided; see open questions.
-
-## Existing endpoints the app relies on
-
-These two endpoints need no change; the app depends on the response fields listed.
-
-| Endpoint | Used for | Fields the app reads |
-| --- | --- | --- |
-| `GET /staff/packer/stock-audit/` | Get the current `audit_id` when the scanner opens | `audit_id` (must be set once the audit has started) |
-| `POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` | Validate the rack and show product names | `products[].id`, `name`, `quantity` (already used by Lost Item) |
-
-The app does not check `audit_status` for Rack Audit. With no audit session, `audit_id` is null and the app refuses to submit ("No active audit found"); on a completed audit the backend's 409 is shown.
-
-## Open questions and acceptance
-
-Open questions:
-
-- Do store-audit items count toward `completed_products` / `expected_products` in the stock-audit list response, or are they reported separately?
-- Should a store-audit item for a product not on the scanned rack be flagged in reports (the app already warns staff but allows it)?
-- Who sees the store-audit results (variance per product and per rack), and through which report or admin screen?
-
-Acceptance checklist:
-
-- [ ] `audit_type: "store"` accepted for any product in the store
-- [ ] Optional `rack_identifier` accepted, validated and stored
-- [ ] Any count of tags accepted; unknown tags and tags of another product rejected with 400
-- [ ] Same product on two racks keeps both counts; same rack resubmitted replaces its count
-- [ ] Submit on a completed audit returns 409
-- [ ] List-based Stock Audit submits (no `rack_identifier`) behave exactly as before
-- [ ] `GET stock-audit/` returns `audit_id` for an ongoing audit
+`POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` validates the rack and names its products. The app reads `products[].id`, `name`, `quantity` (also used by Lost Item).

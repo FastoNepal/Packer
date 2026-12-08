@@ -225,7 +225,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       otherInfoData.add({
         'icon': Icons.store,
         'title': 'Rack Audit',
-        'screen': NavigationConstants.storeAuditScanRoute,
+        'screen': NavigationConstants.rackAuditListRoute,
       });
     }
 

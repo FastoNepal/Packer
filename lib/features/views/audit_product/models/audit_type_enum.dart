@@ -1,8 +1,7 @@
 enum AuditType {
   random('Random', 'random'),
   mostSold('Most Sold', 'most_sold'),
-  mostLost('Most Lost', 'most_lost'),
-  store('Store', 'store');
+  mostLost('Most Lost', 'most_lost');
 
   final String name;
   final String value;

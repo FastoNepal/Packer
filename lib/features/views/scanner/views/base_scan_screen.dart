@@ -47,6 +47,24 @@ abstract class BaseScanScreen extends StatefulWidget {
   Widget? buildTimer(
           BuildContext context, MobileScannerController controller) =>
       null;
+
+  /// Asked on back (app bar or system); call [exit] to leave the screen.
+  /// The scanner is already stopped. Override to ask something else.
+  void confirmExit(BuildContext context, MobileScannerController controller,
+      VoidCallback exit) {
+    ShowAlertDialog(
+      body: const Text("Are you sure you want to exit?"),
+      needCancel: true,
+      okFunc: () {
+        navigatePop(context);
+        exit();
+      },
+      cancelFunc: () {
+        controller.safeStart();
+        navigatePop(context);
+      },
+    ).showAlertDialog(context);
+  }
 }
 
 class _BaseScanScreenState extends State<BaseScanScreen>
@@ -87,6 +105,17 @@ class _BaseScanScreenState extends State<BaseScanScreen>
     }
   }
 
+  void _confirmExit() {
+    controller.safeStop();
+    widget.confirmExit(context, controller, () {
+      if (widget.fromCall) {
+        navigateReplacement(context, route: NavigationConstants.dashboardRoute);
+      } else {
+        navigatePop(context);
+      }
+    });
+  }
+
   @override
   void reassemble() {
     super.reassemble();
@@ -118,37 +147,7 @@ class _BaseScanScreenState extends State<BaseScanScreen>
         if (didPop) {
           controller.safeStop();
         } else {
-          controller.safeStop();
-          ShowAlertDialog(
-            body: Text("Are you sure you want to exit?"),
-            needCancel: true,
-            okFunc: () {
-              // final navigator = Navigator.of(context);
-              // var stack = navigator.widget.pages.map((p) => p.name).toList();
-
-              // if (stack.last == NavigationConstants.productScanScreenRoute) {
-              //   removeLoading(context);
-              //   stack = navigator.widget.pages.map((p) => p.name).toList();
-              //   log("Current Navigation Stack: $stack");
-              //   navigatePop(context);
-              //   stack = navigator.widget.pages.map((p) => p.name).toList();
-              //   log("Current Navigation Stack: $stack");
-              //   navigatePop(context);
-              // }
-
-              navigatePop(context);
-              if (widget.fromCall) {
-                navigateReplacement(context,
-                    route: NavigationConstants.dashboardRoute);
-              } else {
-                navigatePop(context);
-              }
-            },
-            cancelFunc: () {
-              controller.safeStart();
-              navigatePop(context);
-            },
-          ).showAlertDialog(context);
+          _confirmExit();
         }
       },
       canPop: false,
@@ -181,7 +180,8 @@ class _BaseScanScreenState extends State<BaseScanScreen>
               Positioned(
                 top: 8.h * 12,
                 right: 12.w,
-                child: widget.buildTimer(context, controller) ?? const SizedBox(),
+                child:
+                    widget.buildTimer(context, controller) ?? const SizedBox(),
               ),
             Positioned(
               top: 8.h * 8,
@@ -199,26 +199,7 @@ class _BaseScanScreenState extends State<BaseScanScreen>
                 top: 8.h * 6,
                 left: 4.w * 3,
                 child: IconButton(
-                  onPressed: () {
-                    controller.safeStop();
-                    ShowAlertDialog(
-                      body: Text("Are you sure you want to exit?"),
-                      needCancel: true,
-                      okFunc: () {
-                        navigatePop(context);
-                        if (widget.fromCall) {
-                          navigateReplacement(context,
-                              route: NavigationConstants.dashboardRoute);
-                        } else {
-                          navigatePop(context);
-                        }
-                      },
-                      cancelFunc: () {
-                        controller.safeStart();
-                        navigatePop(context);
-                      },
-                    ).showAlertDialog(context);
-                  },
+                  onPressed: _confirmExit,
                   icon: const Icon(
                     Icons.arrow_back,
                     color: Colors.white,

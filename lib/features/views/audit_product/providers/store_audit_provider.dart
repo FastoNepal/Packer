@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:packer/constants/app_constants.dart';
-import 'package:packer/features/views/audit_product/models/audit_type_enum.dart';
 import 'package:packer/features/views/audit_product/repos/stock_audit_repo.dart';
 import 'package:packer/features/views/damage_products/model/rack_product_model.dart';
 
@@ -10,11 +9,15 @@ enum StoreAuditTagResult { ok, duplicate, invalid, otherProduct }
 /// Free-form store audit: scan a rack, then any product's units (no expected
 /// count), submit, repeat. Rack can be changed at any time.
 class StoreAuditProvider with ChangeNotifier {
+  /// Audit picked from the audit-view list; sent with every submit.
   int? auditId;
   String? rack;
   List<Product> rackProducts = [];
   int? productId;
   final Set<String> tags = {};
+
+  /// A product was submitted on the current rack; only then may it change.
+  bool rackDone = false;
 
   bool get hasRack => rack != null;
   bool get hasProduct => productId != null;
@@ -40,14 +43,22 @@ class StoreAuditProvider with ChangeNotifier {
   Box? get _box => Hive.isBoxOpen(HiveConstants.auditScanBox)
       ? Hive.box(HiveConstants.auditScanBox)
       : null;
-  void _save() => _box?.put(
-      _key, {'rack': rack, 'productId': productId, 'tags': tags.toList()});
+  void _save() => _box?.put(_key, {
+        'auditId': auditId,
+        'rack': rack,
+        'rackDone': rackDone,
+        'productId': productId,
+        'tags': tags.toList(),
+      });
 
   /// Restore the saved rack/product/tags; product names are refetched.
   Future<void> restore() async {
     final s = _box?.get(_key);
-    if (s is! Map || s['rack'] == null) return changeRack();
+    if (s is! Map || s['rack'] == null || s['auditId'] != auditId) {
+      return changeRack();
+    }
     rack = s['rack'] as String;
+    rackDone = s['rackDone'] == true;
     productId = s['productId'] as int?;
     tags
       ..clear()
@@ -57,13 +68,10 @@ class StoreAuditProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadAudit() async {
-    auditId = (await StockAuditRepo.getStockAudit()).auditId;
-  }
-
   Future<void> setRack(String code) async {
     rackProducts = await StockAuditRepo.getRackProducts(code);
     rack = code;
+    rackDone = false;
     clearProduct();
   }
 
@@ -83,14 +91,13 @@ class StoreAuditProvider with ChangeNotifier {
   }
 
   Future<void> submit() async {
-    if (auditId == null) throw 'No active audit found';
-    await StockAuditRepo.submitAuditItem(
+    await StockAuditRepo.submitRackAudit(
       auditId: auditId!,
       productId: productId!,
-      auditType: AuditType.store.value,
-      scannedTags: tags.toList(),
-      rackIdentifier: rack,
+      units: tags.toList(),
+      rack: rack!,
     );
+    rackDone = true;
     clearProduct();
   }
 
@@ -103,6 +110,7 @@ class StoreAuditProvider with ChangeNotifier {
 
   void changeRack() {
     rack = null;
+    rackDone = false;
     rackProducts = [];
     clearProduct();
   }

@@ -30,11 +30,14 @@ class StoreAuditScanScreen extends BaseScanScreen {
   void onScreenCreated(BuildContext context) {
     final p = context.read<StoreAuditProvider>();
     _updateMessage(context);
-    p.loadAudit().catchError((e) => showToast('Failed to load audit: $e'));
-    p
-        .restore()
-        .catchError((e) => showToast('Failed to load rack products: $e'))
-        .whenComplete(() {
+    p.restore().catchError((e) {
+      if (!context.mounted) return;
+      ShowAlertDialog(
+        disableBackground: true,
+        body: Text('Failed to load rack products: ${_errorText(e)}'),
+        okFunc: () => Navigator.pop(context),
+      ).showAlertDialog(context);
+    }).whenComplete(() {
       if (context.mounted) _updateMessage(context);
     });
   }
@@ -104,8 +107,14 @@ class StoreAuditScanScreen extends BaseScanScreen {
   }
 
   /// Ask before an action; scanner paused while the dialog is open.
-  Future<void> _confirm(BuildContext context, MobileScannerController controller,
-      String title, String body, Future<void> Function() onOk) async {
+  /// [onOk] returns false when it left its own dialog up (an error), which
+  /// restarts the scanner itself.
+  Future<void> _confirm(
+      BuildContext context,
+      MobileScannerController controller,
+      String title,
+      String body,
+      Future<bool> Function() onOk) async {
     await controller.safeStop();
     if (!context.mounted) return;
     ShowAlertDialog(
@@ -114,9 +123,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
       body: Text(body),
       okFunc: () async {
         Navigator.pop(context);
-        await onOk();
+        final restart = await onOk();
         if (context.mounted) _updateMessage(context);
-        controller.safeStart();
+        if (restart) controller.safeStart();
       },
       cancelFunc: () {
         Navigator.pop(context);
@@ -139,16 +148,73 @@ class StoreAuditScanScreen extends BaseScanScreen {
     return e.toString();
   }
 
-  Future<void> _submit(BuildContext context, StoreAuditProvider p) async {
+  /// Errors (e.g. units already verified) stay on screen until dismissed.
+  Future<bool> _submit(BuildContext context, StoreAuditProvider p,
+      MobileScannerController controller) async {
     showLoading(context);
+    Object? error;
     try {
       await p.submit();
-      showToast('Submitted');
     } catch (e) {
-      showToast('Failed to submit: ${_errorText(e)}');
-    } finally {
-      if (context.mounted) removeLoading(context);
+      error = e;
     }
+    if (!context.mounted) return true;
+    removeLoading(context);
+    if (error == null) {
+      showToast('Submitted');
+      return true;
+    }
+    HapticFeedback.heavyImpact();
+    _alert(context, controller, 'Failed to submit: ${_errorText(error)}');
+    return false;
+  }
+
+  /// On back: keep progress for next time, or reset so the next visit starts
+  /// with a new rack scan.
+  @override
+  void confirmExit(BuildContext context, MobileScannerController controller,
+      VoidCallback exit) {
+    final p = context.read<StoreAuditProvider>();
+    if (!p.hasRack) return super.confirmExit(context, controller, exit);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Leave Rack Audit?'),
+        content: Text(p.hasProduct
+            ? 'Reset clears rack ${p.rack} and the ${p.tags.length} '
+                'unsubmitted units of ${p.productName}. Keep saves them '
+                'for when you come back.'
+            : 'Reset clears rack ${p.rack} so you start with a new rack '
+                'scan. Keep continues on this rack next time.'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialog);
+              controller.safeStart();
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialog);
+              exit();
+            },
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            style:
+                FilledButton.styleFrom(backgroundColor: AppColors.primaryColor),
+            onPressed: () {
+              Navigator.pop(dialog);
+              p.changeRack();
+              exit();
+            },
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -182,31 +248,41 @@ class StoreAuditScanScreen extends BaseScanScreen {
               SizedBox(height: 10.h),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                  // Discard while a product is in progress; Change Rack only
+                  // once a product has been submitted on this rack.
+                  if (p.hasProduct || p.rackDone) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          padding: EdgeInsets.symmetric(vertical: 14.h),
+                        ),
+                        onPressed: p.hasProduct
+                            ? () => _confirm(
+                                  context,
+                                  controller,
+                                  'Discard',
+                                  'Discard $n scanned units of ${p.productName}?',
+                                  () async {
+                                    p.clearProduct();
+                                    return true;
+                                  },
+                                )
+                            : () => _confirm(
+                                  context,
+                                  controller,
+                                  'Change Rack',
+                                  'Scan a different rack?',
+                                  () async {
+                                    p.changeRack();
+                                    return true;
+                                  },
+                                ),
+                        child: Text(p.hasProduct ? 'Discard' : 'Change Rack'),
                       ),
-                      onPressed: p.hasProduct
-                          ? () => _confirm(
-                                context,
-                                controller,
-                                'Discard',
-                                'Discard $n scanned units of ${p.productName}?',
-                                () async => p.clearProduct(),
-                              )
-                          : () => _confirm(
-                                context,
-                                controller,
-                                'Change Rack',
-                                'Scan a different rack?',
-                                () async => p.changeRack(),
-                              ),
-                      child: Text(p.hasProduct ? 'Discard' : 'Change Rack'),
                     ),
-                  ),
-                  SizedBox(width: 10.w),
+                    SizedBox(width: 10.w),
+                  ],
                   Expanded(
                     child: FilledButton(
                       style: FilledButton.styleFrom(
@@ -219,7 +295,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                 controller,
                                 'Submit',
                                 'Submit $n units of ${p.productName}?',
-                                () => _submit(context, p),
+                                () => _submit(context, p, controller),
                               )
                           : null,
                       child: Text('Submit ($n)'),
