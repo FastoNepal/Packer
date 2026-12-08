@@ -219,6 +219,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
     );
   }
 
+  TextStyle get _btnText =>
+      TextStyle(fontSize: 17.sp, fontWeight: FontWeight.w600);
+
   @override
   Widget? buildFloatingButton(
       BuildContext context, MobileScannerController controller) {
@@ -261,7 +264,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
                               ? Colors.white
                               : AppColors.primaryColor,
                           foregroundColor: p.hasProduct ? null : Colors.white,
-                          padding: EdgeInsets.symmetric(vertical: 14.h),
+                          padding: EdgeInsets.symmetric(vertical: 20.h),
                         ),
                         onPressed: p.hasProduct
                             ? () => _confirm(
@@ -284,31 +287,38 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                     return true;
                                   },
                                 ),
-                        child: Text(p.hasProduct ? 'Discard' : 'Change Rack'),
+                        child: Text(
+                          p.hasProduct ? 'Discard' : 'Change Rack',
+                          style: _btnText,
+                        ),
                       ),
                     ),
-                    SizedBox(width: 10.w),
                   ],
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primaryColor,
-                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                  // Submit hidden until units are scanned; Change Rack
+                  // then takes the full width.
+                  if (n > 0) ...[
+                    if (p.hasProduct || p.rackDone) SizedBox(width: 10.w),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryColor,
+                          padding: EdgeInsets.symmetric(vertical: 20.h),
+                        ),
+                        onPressed: n > 0
+                            ? () => _confirm(
+                                  context,
+                                  controller,
+                                  'Submit',
+                                  'Submit $n units of ${p.productName} '
+                                      'on rack ${p.rackName}?',
+                                  () => _run(context, controller, p.submit,
+                                      'Submitted', 'Failed to submit'),
+                                )
+                            : null,
+                        child: Text('Submit ($n)', style: _btnText),
                       ),
-                      onPressed: n > 0
-                          ? () => _confirm(
-                                context,
-                                controller,
-                                'Submit',
-                                'Submit $n units of ${p.productName} '
-                                    'on rack ${p.rackName}?',
-                                () => _run(context, controller, p.submit,
-                                    'Submitted', 'Failed to submit'),
-                              )
-                          : null,
-                      child: Text('Submit ($n)'),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
