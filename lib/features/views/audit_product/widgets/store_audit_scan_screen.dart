@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:packer/constants/app_colors.dart';
+import 'package:packer/controllers/services/show_toast_message.dart';
+import 'package:packer/features/views/audit_product/providers/store_audit_provider.dart';
+import 'package:packer/features/views/scanner/provider/scan_message_provider.dart';
+import 'package:packer/features/views/scanner/utils/safe_scanner_controller.dart';
+import 'package:packer/features/views/scanner/views/base_scan_screen.dart';
+import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
+import 'package:packer/features/views/widgets/show_alert_dialog.dart';
+import 'package:provider/provider.dart';
+
+/// Store audit: scan rack → scan any product's units (any count) → submit →
+/// next product on the same rack, or change rack.
+class StoreAuditScanScreen extends BaseScanScreen {
+  const StoreAuditScanScreen({super.key})
+      : super(
+          scanTitle: 'Store Audit',
+          showFlash: true,
+          showBackButton: true,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerFloat,
+        );
+
+  @override
+  void onScreenCreated(BuildContext context) {
+    final p = context.read<StoreAuditProvider>();
+    _updateMessage(context);
+    p.loadAudit().catchError((e) => showToast('Failed to load audit: $e'));
+    p
+        .restore()
+        .catchError((e) => showToast('Failed to load rack products: $e'))
+        .whenComplete(() {
+      if (context.mounted) _updateMessage(context);
+    });
+  }
+
+  void _updateMessage(BuildContext context) {
+    final p = context.read<StoreAuditProvider>();
+    final message = !p.hasRack
+        ? 'Scan Rack'
+        : !p.hasProduct
+            ? 'Scan Product'
+            : '${p.productName}: ${p.tags.length} scanned';
+    Provider.of<ScanMessageProvider>(context, listen: false)
+        .setMessage(context, message);
+  }
+
+  @override
+  Future<void> onCodeDetected(BuildContext context, String code,
+      MobileScannerController controller) async {
+    await controller.safeStop();
+    if (!context.mounted) return;
+    final p = context.read<StoreAuditProvider>();
+    try {
+      if (StoreAuditProvider.isRackCode(code)) {
+        if (p.hasProduct) {
+          throw 'Submit or discard ${p.productName} before changing rack.';
+        }
+        showLoading(context);
+        try {
+          await p.setRack(code);
+        } finally {
+          if (context.mounted) removeLoading(context);
+        }
+      } else {
+        if (!p.hasRack) throw 'Scan the rack first.';
+        switch (p.addTag(code)) {
+          case StoreAuditTagResult.invalid:
+            throw 'Invalid product QR.';
+          case StoreAuditTagResult.otherProduct:
+            throw 'This unit belongs to another product. '
+                'Submit ${p.productName} first.';
+          case StoreAuditTagResult.duplicate:
+            HapticFeedback.mediumImpact();
+          case StoreAuditTagResult.ok:
+            HapticFeedback.lightImpact();
+        }
+      }
+      if (!context.mounted) return;
+      _updateMessage(context);
+      await controller.safeStart();
+    } catch (e) {
+      if (!context.mounted) return;
+      HapticFeedback.heavyImpact();
+      _alert(context, controller, e.toString());
+    }
+  }
+
+  void _alert(
+      BuildContext context, MobileScannerController controller, String msg) {
+    ShowAlertDialog(
+      disableBackground: true,
+      body: Text(msg),
+      okFunc: () {
+        Navigator.pop(context);
+        controller.safeStart();
+      },
+    ).showAlertDialog(context);
+  }
+
+  /// Ask before an action; scanner paused while the dialog is open.
+  Future<void> _confirm(BuildContext context, MobileScannerController controller,
+      String title, String body, Future<void> Function() onOk) async {
+    await controller.safeStop();
+    if (!context.mounted) return;
+    ShowAlertDialog(
+      title: title,
+      needCancel: true,
+      body: Text(body),
+      okFunc: () async {
+        Navigator.pop(context);
+        await onOk();
+        if (context.mounted) _updateMessage(context);
+        controller.safeStart();
+      },
+      cancelFunc: () {
+        Navigator.pop(context);
+        controller.safeStart();
+      },
+    ).showAlertDialog(context);
+  }
+
+  Future<void> _submit(BuildContext context, StoreAuditProvider p) async {
+    showLoading(context);
+    try {
+      await p.submit();
+      showToast('Submitted');
+    } catch (e) {
+      showToast('Failed to submit: $e');
+    } finally {
+      if (context.mounted) removeLoading(context);
+    }
+  }
+
+  @override
+  Widget? buildFloatingButton(
+      BuildContext context, MobileScannerController controller) {
+    return Consumer<StoreAuditProvider>(
+      builder: (context, p, _) {
+        if (!p.hasRack) return const SizedBox.shrink();
+        final n = p.tags.length;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(20.r),
+                ),
+                child: Text(
+                  [
+                    'Rack: ${p.rack}',
+                    if (p.hasProduct) '${p.productName}: $n scanned',
+                    if (p.hasProduct && !p.productOnRack) '(not on this rack)',
+                  ].join('\n'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 13.sp),
+                ),
+              ),
+              SizedBox(height: 10.h),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                      ),
+                      onPressed: p.hasProduct
+                          ? () => _confirm(
+                                context,
+                                controller,
+                                'Discard',
+                                'Discard $n scanned units of ${p.productName}?',
+                                () async => p.clearProduct(),
+                              )
+                          : () => _confirm(
+                                context,
+                                controller,
+                                'Change Rack',
+                                'Scan a different rack?',
+                                () async => p.changeRack(),
+                              ),
+                      child: Text(p.hasProduct ? 'Discard' : 'Change Rack'),
+                    ),
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                      ),
+                      onPressed: n > 0
+                          ? () => _confirm(
+                                context,
+                                controller,
+                                'Submit',
+                                'Submit $n units of ${p.productName}?',
+                                () => _submit(context, p),
+                              )
+                          : null,
+                      child: Text('Submit ($n)'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  void onDispose(MobileScannerController controller) async {
+    await controller.safeStop();
+    await controller.safeDispose();
+  }
+}

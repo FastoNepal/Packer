@@ -21,6 +21,7 @@ import 'package:packer/features/views/driver/controller/driver_controller.dart';
 import 'package:packer/features/views/damage_products/controller/damage_product_controller.dart';
 import 'package:packer/features/views/expiry_product/providers/expired_product_provider.dart';
 import 'package:packer/features/views/audit_product/providers/stock_audit_provider.dart';
+import 'package:packer/features/views/audit_product/providers/store_audit_provider.dart';
 import 'package:packer/features/views/fruits_vegs/providers/fruits_vegs_provider.dart';
 import 'package:packer/features/views/inventory_transfer_main_store/controller/inventory_transfer_controller.dart';
 import 'package:packer/features/views/inventory_transfer_request/provider/inventory_transfer_request_controller.dart';
@@ -224,6 +225,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, RouteAware {
         ChangeNotifierProvider(create: (_) => LeaveRequestProvider()),
         ChangeNotifierProvider(create: (_) => FruitsVegsProvider()),
         ChangeNotifierProvider(create: (_) => StockAuditProvider()),
+        ChangeNotifierProvider(create: (_) => StoreAuditProvider()),
         ChangeNotifierProvider(create: (_) => CleanlinessProvider()),
         ChangeNotifierProvider(create: (_) => GrnExpiryProvider()),
         ChangeNotifierProvider(create: (_) => MeterReadingProvider()),

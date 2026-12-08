@@ -2,6 +2,7 @@ import 'package:packer/constants/app_urls.dart';
 import 'package:packer/controllers/api/dio_client.dart';
 import 'package:packer/controllers/services/api/enum/request_type.dart';
 import 'package:packer/features/views/audit_product/models/stock_audit_model.dart';
+import 'package:packer/features/views/damage_products/model/rack_product_model.dart';
 
 class StockAuditRepo {
   /// Fetch one page of the stock audit list, with optional filters.
@@ -47,6 +48,7 @@ class StockAuditRepo {
     required int productId,
     required String auditType,
     required List<String> scannedTags,
+    String? rackIdentifier,
   }) async {
     try {
       await DioClient().request(
@@ -57,11 +59,23 @@ class StockAuditRepo {
           "product_id": productId,
           "audit_type": auditType,
           "scanned_tags": scannedTags,
+          if (rackIdentifier != null) "rack_identifier": rackIdentifier,
         },
       );
     } catch (e) {
       rethrow;
     }
+  }
+
+  /// Products placed on the scanned rack (same endpoint the Lost Item flow uses).
+  static Future<List<Product>> getRackProducts(String rackIdentifier) async {
+    final response = await DioClient().request(
+      requestType: RequestType.postWithToken,
+      url: AppUrls.scanRackDamageUrl,
+      body: {'unique_identifier': rackIdentifier},
+    );
+    return ProductsResponse.fromJson(response.data as Map<String, dynamic>)
+        .products;
   }
 
   /// Mark the whole audit session complete.
