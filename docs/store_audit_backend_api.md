@@ -13,7 +13,7 @@ App flow:
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they find. There is no expected count.
 5. Staff submit. The app sends that product's units for that rack, then returns to step 3.
-6. After at least one submit on the rack, Change Rack appears and returns to step 2. After Change Rack, scanning the new rack asks "Move <last submitted product> to rack <name>?" (no product scan) and on OK calls `POST /update-product-availabilty-rack/` with `{"rack_identifier": "<rack QR>", "product_id": <id>}`.
+6. After at least one submit on the rack, Change Rack appears and returns to step 2.
 7. On leaving, staff choose Keep (resume this rack next time) or Reset (start with a new rack scan).
 
 ## Submit

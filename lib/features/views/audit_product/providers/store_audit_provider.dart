@@ -19,12 +19,6 @@ class StoreAuditProvider with ChangeNotifier {
   /// A product was submitted on the current rack; only then may it change.
   bool rackDone = false;
 
-  /// Last product submitted; Change Rack moves it to the next rack scanned
-  /// (update-product-availabilty-rack/), no product scan needed.
-  int? lastProductId;
-  String? lastProductName;
-  bool pendingMove = false;
-
   bool get hasRack => rack != null;
   bool get hasProduct => productId != null;
 
@@ -64,9 +58,6 @@ class StoreAuditProvider with ChangeNotifier {
         'auditId': auditId,
         'rack': rack,
         'rackDone': rackDone,
-        'lastProductId': lastProductId,
-        'lastProductName': lastProductName,
-        'pendingMove': pendingMove,
         'productId': productId,
         'tags': tags.toList(),
       });
@@ -79,9 +70,6 @@ class StoreAuditProvider with ChangeNotifier {
     }
     rack = s['rack'] as String;
     rackDone = s['rackDone'] == true;
-    lastProductId = s['lastProductId'] as int?;
-    lastProductName = s['lastProductName'] as String?;
-    pendingMove = s['pendingMove'] == true;
     productId = s['productId'] as int?;
     tags
       ..clear()
@@ -120,26 +108,8 @@ class StoreAuditProvider with ChangeNotifier {
       units: tags.toList(),
       rack: rack!,
     );
-    lastProductId = productId;
-    lastProductName = productName;
     rackDone = true;
     clearProduct();
-  }
-
-  /// After Change Rack: move the last submitted product to this rack.
-  Future<void> moveLastProduct() async {
-    await StockAuditRepo.updateProductRack(
-        rack: rack!, productId: lastProductId!);
-    pendingMove = false;
-    rackDone = true;
-    _save();
-    notifyListeners();
-  }
-
-  void skipMove() {
-    pendingMove = false;
-    _save();
-    notifyListeners();
   }
 
   void clearProduct() {
@@ -149,16 +119,9 @@ class StoreAuditProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// [move]: from the Change Rack button, so the next rack scan moves the
-  /// last submitted product there. Reset/restore pass false.
-  void changeRack({bool move = false}) {
+  void changeRack() {
     rack = null;
     rackDone = false;
-    pendingMove = move && lastProductId != null;
-    if (!move) {
-      lastProductId = null;
-      lastProductName = null;
-    }
     rackProducts = [];
     clearProduct();
   }

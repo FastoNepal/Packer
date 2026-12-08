@@ -45,9 +45,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
   void _updateMessage(BuildContext context) {
     final p = context.read<StoreAuditProvider>();
     final message = !p.hasRack
-        ? p.pendingMove
-            ? 'Scan new rack for ${p.lastProductName}'
-            : 'Scan Rack'
+        ? 'Scan Rack'
         : !p.hasProduct
             ? 'Scan Product'
             : '${p.productName}: ${p.tags.length} scanned';
@@ -71,20 +69,6 @@ class StoreAuditScanScreen extends BaseScanScreen {
           await p.setRack(code);
         } finally {
           if (context.mounted) removeLoading(context);
-        }
-        // After Change Rack: move the last product here, no product scan.
-        if (p.pendingMove && context.mounted) {
-          _updateMessage(context);
-          await _confirm(
-            context,
-            controller,
-            'Move Product',
-            'Move ${p.lastProductName} to rack ${p.rackName}?',
-            () => _run(context, controller, p.moveLastProduct, 'Product moved',
-                'Failed to move'),
-            onCancel: p.skipMove,
-          );
-          return;
         }
       } else {
         if (!p.hasRack) throw 'Scan the rack first.';
@@ -130,8 +114,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
       MobileScannerController controller,
       String title,
       String body,
-      Future<bool> Function() onOk,
-      {VoidCallback? onCancel}) async {
+      Future<bool> Function() onOk) async {
     await controller.safeStop();
     if (!context.mounted) return;
     ShowAlertDialog(
@@ -148,7 +131,6 @@ class StoreAuditScanScreen extends BaseScanScreen {
       },
       cancelFunc: () {
         Navigator.pop(context);
-        onCancel?.call();
         controller.safeStart();
       },
     ).showAlertDialog(context);
@@ -274,7 +256,11 @@ class StoreAuditScanScreen extends BaseScanScreen {
                     Expanded(
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          // Discard stays white; Change Rack in primary.
+                          backgroundColor: p.hasProduct
+                              ? Colors.white
+                              : AppColors.primaryColor,
+                          foregroundColor: p.hasProduct ? null : Colors.white,
                           padding: EdgeInsets.symmetric(vertical: 14.h),
                         ),
                         onPressed: p.hasProduct
@@ -292,10 +278,9 @@ class StoreAuditScanScreen extends BaseScanScreen {
                                   context,
                                   controller,
                                   'Change Rack',
-                                  'Scan a new rack to move '
-                                      '${p.lastProductName} there?',
+                                  'Scan a different rack?',
                                   () async {
-                                    p.changeRack(move: true);
+                                    p.changeRack();
                                     return true;
                                   },
                                 ),
