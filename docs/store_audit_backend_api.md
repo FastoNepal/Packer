@@ -10,7 +10,7 @@ Rack Audit is a free-form count, rack by rack. It sits beside the existing list-
 
 App flow:
 
-1. Staff open Rack Audit. If no audit session exists, the app starts one (`POST stock-audit/start/`). If the session is completed, the menu is blocked.
+1. Staff open Rack Audit. The scanner opens directly, whatever the audit status; it reads the current `audit_id` (`GET stock-audit/`).
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they physically find. There is no expected count: fewer or more than stock is valid.
@@ -71,15 +71,14 @@ A store-audit item is keyed by audit, product and rack, so the same product coun
 
 ## Existing endpoints the app relies on
 
-These three endpoints need no change; the app depends on the response fields listed.
+These two endpoints need no change; the app depends on the response fields listed.
 
 | Endpoint | Used for | Fields the app reads |
 | --- | --- | --- |
-| `POST /staff/packer/stock-audit/start/` | Start the session when the packer summary says `not_created` | status code only |
 | `GET /staff/packer/stock-audit/` | Get the current `audit_id` when the scanner opens | `audit_id` (must be set once the audit has started) |
 | `POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` | Validate the rack and show product names | `products[].id`, `name`, `quantity` (already used by Lost Item) |
 
-The packer summary's `audit_status` (`not_created`, `ongoing`, `completed`) decides whether the menu starts, opens, or blocks Rack Audit.
+The app does not check `audit_status` for Rack Audit. With no audit session, `audit_id` is null and the app refuses to submit ("No active audit found"); on a completed audit the backend's 409 is shown.
 
 ## Open questions and acceptance
 

@@ -16,10 +16,8 @@ import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
 ///   refresh the summary, then open the audit screen.
 /// - any other status (ongoing / completed): the audit already exists, so it
 ///   navigates straight there without calling the start API.
-Future<void> startStockAudit(
-  BuildContext context, {
-  String route = NavigationConstants.auditProductScreenRoute,
-}) async {
+Future<void> startStockAudit(BuildContext context) async {
+  const route = NavigationConstants.auditProductScreenRoute;
   final status = context.read<HomeProvider>().packerSummary?.auditStatus;
 
   if (status != AuditStatusEnum.notCreated) {

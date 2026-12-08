@@ -13,8 +13,6 @@ import 'package:packer/features/views/widgets/show_alert_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:packer/controllers/services/navigate.dart';
 import 'package:packer/features/views/auth/provider/home_provider.dart';
-import 'package:packer/features/views/audit_product/models/audit_status_enum.dart';
-import 'package:packer/controllers/services/show_toast_message.dart';
 import 'package:packer/features/views/widgets/custom_profile_tile.dart';
 import 'package:packer/constants/app_assets.dart';
 import 'package:packer/constants/app_colors.dart';
@@ -227,15 +225,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       otherInfoData.add({
         'icon': Icons.store,
         'title': 'Rack Audit',
-        'onTap': () {
-          if (context.read<HomeProvider>().packerSummary?.auditStatus ==
-              AuditStatusEnum.completed) {
-            showToast('Audit already completed');
-            return;
-          }
-          startStockAudit(context,
-              route: NavigationConstants.storeAuditScanRoute);
-        },
+        'screen': NavigationConstants.storeAuditScanRoute,
       });
     }
 
