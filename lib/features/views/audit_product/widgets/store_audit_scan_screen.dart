@@ -19,7 +19,7 @@ import 'package:provider/provider.dart';
 class StoreAuditScanScreen extends BaseScanScreen {
   const StoreAuditScanScreen({super.key})
       : super(
-          scanTitle: 'Rack Audit',
+          scanTitle: 'Full Stock Audit',
           showFlash: true,
           showBackButton: true,
           floatingActionButtonLocation:
@@ -182,7 +182,7 @@ class StoreAuditScanScreen extends BaseScanScreen {
       context: context,
       barrierDismissible: false,
       builder: (dialog) => AlertDialog(
-        title: const Text('Leave Rack Audit?'),
+        title: const Text('Leave Full Stock Audit?'),
         content: Text(p.hasProduct
             ? 'Reset clears rack ${p.rackName} and the ${p.tags.length} '
                 'unsubmitted units of ${p.productName}. Keep saves them '

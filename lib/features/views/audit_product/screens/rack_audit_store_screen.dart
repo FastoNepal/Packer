@@ -11,7 +11,7 @@ import 'package:packer/features/views/widgets/custom_loading_indicator.dart';
 import 'package:packer/features/views/widgets/general_appbar.dart';
 import 'package:provider/provider.dart';
 
-/// Rack Audit entry: store cards (stores/). Start Audit gets the store's
+/// Full Stock Audit entry: store cards (stores/). Start Audit gets the store's
 /// audit (audit-view/) and opens the rack scanner.
 class RackAuditStoreScreen extends StatefulWidget {
   const RackAuditStoreScreen({super.key});
@@ -43,7 +43,7 @@ class _RackAuditStoreScreenState extends State<RackAuditStoreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GeneralAppBar(middleWidget: Text('Rack Audit')),
+      appBar: const GeneralAppBar(middleWidget: Text('Full Stock Audit')),
       body: FutureBuilder(
         future: _loading,
         builder: (context, snap) {

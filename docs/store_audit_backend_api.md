@@ -1,14 +1,14 @@
-# Rack Audit — Backend API
+# Full Stock Audit — Backend API
 
 As of 2026-12-08
 
 ## Overview
 
-Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick a store; its audit comes from `POST /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
+Full Stock Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick a store; its audit comes from `POST /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
 
 App flow:
 
-1. Staff open Rack Audit and see store cards (`GET /stores/`). Start Audit on a card gets that store's `audit_id` (`POST /audit-view/?store_id=<id>`) and opens the rack scanner.
+1. Staff open Full Stock Audit and see store cards (`GET /stores/`). Start Audit on a card gets that store's `audit_id` (`POST /audit-view/?store_id=<id>`) and opens the rack scanner.
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they find. There is no expected count.
@@ -36,7 +36,7 @@ App flow:
 | `product_units` | string[] | 1 or more unique tags; any count |
 | `rack_id` | string | The rack QR value |
 
-Stock Verification also sends `carton_id` for the main store; Rack Audit does not.
+Stock Verification also sends `carton_id` for the main store; Full Stock Audit does not.
 
 | Status | App shows |
 | --- | --- |

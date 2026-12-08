@@ -221,10 +221,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     }
 
-    if (!otherInfoData.any((e) => e['title'] == 'Rack Audit')) {
+    if (!otherInfoData.any((e) => e['title'] == 'Full Stock Audit')) {
       otherInfoData.add({
         'icon': Icons.store,
-        'title': 'Rack Audit',
+        'title': 'Full Stock Audit',
         'screen': NavigationConstants.rackAuditStoreRoute,
       });
     }

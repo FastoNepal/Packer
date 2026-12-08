@@ -79,7 +79,7 @@ class StockAuditRepo {
     return id;
   }
 
-  /// Rack Audit: units counted for one product on one rack. Same endpoint
+  /// Full Stock Audit: units counted for one product on one rack. Same endpoint
   /// as Stock Verification.
   static Future<void> submitRackAudit({
     required int auditId,
