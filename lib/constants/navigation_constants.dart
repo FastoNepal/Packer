@@ -144,6 +144,7 @@ class NavigationConstants {
   static const String auditProductScreenRoute = 'audit-product-screen';
   static const String storeAuditScanRoute = 'store-audit-scan-screen';
   static const String rackAuditListRoute = 'rack-audit-list-screen';
+  static const String rackAuditStoreRoute = 'rack-audit-store-screen';
 
   // packer checkout (scan QR before logout)
   static const String packerCheckoutScanRoute = 'packer-checkout-scan-screen';

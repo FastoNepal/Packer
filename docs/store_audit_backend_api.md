@@ -4,11 +4,11 @@ As of 2026-12-08
 
 ## Overview
 
-Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick an audit of their store from `POST /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
+Rack Audit is a free-form count, rack by rack, in the Packer app's profile menu. Staff first pick a store, then one of its audits from `GET /audit-view/`; every submit carries that `audit_id`. It submits to the same endpoint as Stock Verification, `POST /stores/stock-verifications/`.
 
 App flow:
 
-1. Staff open Rack Audit. The app calls `POST /audit-view/` with `{"store_id": <user's store>}` and lists the audits; staff pick one, and the scanner opens for it.
+1. Staff open Rack Audit. The app lists stores (`GET /stores/`); staff pick one. The app lists that store's audits (`GET /audit-view/?store_id=<id>`); staff pick one, and the scanner opens for it.
 2. Staff scan a rack QR. The app loads that rack's products (`POST rack/products/`).
 3. Staff scan any product unit. The tag prefix (`<product_id>-…`) sets the product.
 4. Staff scan as many units of that product as they find. There is no expected count.
@@ -45,6 +45,6 @@ Stock Verification also sends `carton_id` for the main store; Rack Audit does no
 
 ## Other endpoints
 
-`POST /audit-view/` with `{"store_id": <id>}`. The app accepts a list (bare, or under `results` / `data`) of objects with `id` (or `audit_id`) and an optional `name` / `title`, or a single `{"audit_id": ...}`.
+`GET /audit-view/?store_id=<id>`. The app accepts a list (bare, or under `results` / `data`) of objects with `id` (or `audit_id`) and an optional `name` / `title`, or a single `{"audit_id": ...}`.
 
 `POST /rack/products/` with `{"unique_identifier": "<rack QR>"}` validates the rack and names its products. The app reads `products[].id`, `name`, `quantity` (also used by Lost Item).

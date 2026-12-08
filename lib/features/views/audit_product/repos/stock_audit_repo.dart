@@ -70,9 +70,9 @@ class StockAuditRepo {
   static Future<List<({int id, String label})>> getAuditView(
       int storeId) async {
     final response = await DioClient().request(
-      requestType: RequestType.postWithToken,
+      requestType: RequestType.getWithToken,
       url: AppUrls.getAuditViewUrl,
-      body: {"store_id": storeId},
+      queryParameters: {"store_id": storeId},
     );
     final data = response.data;
     final List items = data is List
